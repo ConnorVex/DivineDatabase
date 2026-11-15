@@ -1385,7 +1385,8 @@ function SystemPanel(props: Props & { entry: SystemEntry; def: SystemDef; tab: s
 		index: '',
 		intro: '',
 		describe: { label: 'Description', help: 'What this is and how it works.' },
-		tabs: [{ id: 'main', label: def.label, blocks: [{ kind: 'group', label: '' }, { kind: 'description' }] }, SKILLS_TAB, TREE_TAB],
+		// A locked card lays out its own groups.
+		tabs: [{ id: 'main', label: def.label, blocks: [...(def.groups?.length ? def.groups.map((g): Block => ({ kind: 'group', label: g.label })) : [{ kind: 'group', label: '' } as Block]), { kind: 'description' }] }, SKILLS_TAB, TREE_TAB],
 	};
 	const panel: PanelDef = technique
 		? {
@@ -2060,7 +2061,8 @@ function SystemPanel(props: Props & { entry: SystemEntry; def: SystemDef; tab: s
 								<div class="sp-fields">{upgrades.map(fieldInput)}</div>
 							</div>
 						)}
-						{(!(readOnly || power) || entry.customTree) && (
+						{def.locked && <p class="pf-help pf-wide">Staff add your points. Once the character is approved, unlock the {def.label} skill tree from its evolve page.</p>}
+						{!def.locked && (!(readOnly || power) || entry.customTree) && (
 							<div class="pf-wide">
 								<CustomTreeBuilder
 									entry={entry}
@@ -2338,7 +2340,7 @@ export function SystemsSection(props: Props) {
 
 	const currentEntry = sheet.systems.find((e) => e.key === activeKey) ?? null;
 	const currentDef = currentEntry ? systemById.get(currentEntry.system) : null;
-	const titleOf = (e: SystemEntry) => getAbilityTitle(e, getSystemDisplayName(e.system), canonClaimFor(sheet, e, props.requestedClaims, props.claimBoard)?.name);
+	const titleOf = (e: SystemEntry) => getAbilityTitle(e, getSystemDisplayName(e.system, systemById.get(e.system)?.label), canonClaimFor(sheet, e, props.requestedClaims, props.claimBoard)?.name);
 	const priorityKey = sheet.systems.length === 1 ? sheet.systems[0].key : sheet.prioritySystem;
 	const remove = (key: string) => {
 		update((s) => {
@@ -2399,10 +2401,22 @@ export function SystemsSection(props: Props) {
 		const main = sheet.systems.find((x) => x.key === jjkMainKey(sheet.systems));
 		return `Cursed Technique · uses ${main ? titleOf(main) : 'the main card'}’s Cursed Energy`;
 	};
-	const tiles = [...systems].sort((a, b) => (HOME[a.id]?.rank ?? 9) - (HOME[b.id]?.rank ?? 9) || Number(Boolean(HOME[b.id]?.bestFor)) - Number(Boolean(HOME[a.id]?.bestFor)));
+	const tiles = systems.filter((s) => !s.stub).sort((a, b) => (HOME[a.id]?.rank ?? 9) - (HOME[b.id]?.rank ?? 9) || Number(Boolean(HOME[b.id]?.bestFor)) - Number(Boolean(HOME[a.id]?.bestFor)));
 
+	if (currentEntry && currentDef?.stub) {
+		return (
+			<Section id="systems" title="Power systems">
+				<div class="pf-wide">
+					<button type="button" class="df-back-btn" onClick={() => open(null)}>
+						← All systems
+					</button>
+					<p class="pf-help">{currentDef.label} is Permission Based. Only players staff gave access can see inside this card.</p>
+				</div>
+			</Section>
+		);
+	}
 	if (currentEntry && currentDef) {
-		const sysName = getSystemDisplayName(currentEntry.system);
+		const sysName = getSystemDisplayName(currentEntry.system, currentDef.label);
 		const budget = !props.isEvolution && !currentEntry.familyLink && !currentEntry.powerLink ? systemBudget(sheet, currentEntry) : null;
 		// A new character's own card can ask to start past the usual stats.
 		const canAsk = !readOnly && !props.isEvolution && !currentEntry.familyLink && !currentEntry.powerLink;
@@ -2498,7 +2512,7 @@ export function SystemsSection(props: Props) {
 									<article
 										key={entry.key}
 										class={`sh-card${theme ? ' sh-canon' : ''}`}
-										style={{ '--sh-color': HOME[entry.system]?.color ?? 'var(--sl-color-text-accent)', ...(theme ? { '--cq-a': theme.a } : {}) }}
+										style={{ '--sh-color': HOME[entry.system]?.color ?? def.tile?.color ?? 'var(--sl-color-text-accent)', ...(theme ? { '--cq-a': theme.a } : {}) }}
 									>
 										<button type="button" class="sh-card-open" onClick={() => open(entry.key)} aria-label={`Open ${title}`} />
 										<div class="sh-card-top">
@@ -2546,7 +2560,7 @@ export function SystemsSection(props: Props) {
 						{sheet.systems.length === 0 && <p class="pf-help sh-lead">Not sure? My Hero Academia is the easiest place to start. You can add more later.</p>}
 						<div class="sh-tiles">
 							{tiles.map((sys) => {
-								const info = HOME[sys.id];
+								const info = HOME[sys.id] ?? (sys.tile && { ...sys.tile, difficulty: 'Permission Based', rank: 5, bestFor: undefined });
 								const why = cantAdd(sys.id);
 								return (
 									<button

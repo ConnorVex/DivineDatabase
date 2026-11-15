@@ -1,6 +1,7 @@
 // Database calls used by the portal pages. Row-level security decides what each one may see.
 import type { CanonBuild } from './canonBuilds.ts';
 import { supabase } from '../supabase.ts';
+import { lockedCardsReady } from './lockedCards.ts';
 import type { Balance, Conversion, Currency, LedgerRow, SkillNode, SkillTree, Unlock } from './points.ts';
 import { normalizeSheet, type Sheet } from './sheet.ts';
 import { normalizePins, type PinnedNote } from './pins.ts';
@@ -101,6 +102,7 @@ export const newDraft = (): CharacterDraft => ({
 });
 
 export async function loadCharacter(id: string): Promise<CharacterDraft> {
+	await lockedCardsReady();
 	const { data, error } = await db().from('characters').select('*').eq('id', id).maybeSingle();
 	fail(error);
 	if (!data) throw new Error('Character not found, or it isn’t yours.');
@@ -156,6 +158,7 @@ export async function discoverCombos(characterId: string): Promise<Combo[]> {
 }
 
 export async function loadUniverses(): Promise<Universe[]> {
+	await lockedCardsReady();
 	const { data, error } = await db().from('universes').select('slug, name, ability_label').order('sort_order');
 	fail(error);
 	return data ?? [];
@@ -492,6 +495,7 @@ export interface ReviewNote {
 /** The logged-in player's own characters, newest activity first. (Admins can read everyone's,
  * so this filters to the player explicitly.) */
 export async function loadMyCharacters(): Promise<CharacterSummary[]> {
+	await lockedCardsReady();
 	const { data: auth } = await db().auth.getSession();
 	const uid = auth.session?.user.id;
 	if (!uid) return [];
@@ -556,6 +560,7 @@ export interface AdminCharacter {
 
 /** Every character (admins only; row-level security returns just your own otherwise). */
 export async function loadAllCharacters(): Promise<AdminCharacter[]> {
+	await lockedCardsReady();
 	const { data, error } = await db()
 		.from('characters')
 		.select(ADMIN_CHARACTER_COLUMNS)
@@ -583,6 +588,7 @@ export async function rememberPermissions(id: string, approved: string[]) {
 
 /** One character with everything the review page and staff tools need (admins). */
 export async function loadAdminCharacter(id: string): Promise<AdminCharacter | null> {
+	await lockedCardsReady();
 	const { data, error } = await db().from('characters').select(ADMIN_CHARACTER_COLUMNS).eq('id', id).maybeSingle();
 	fail(error);
 	return data ? toAdminCharacter(data) : null;
@@ -704,6 +710,7 @@ export interface CharacterPoints {
 
 /** A character's upgrade point wallets and their recent history (owner or admin). */
 export async function loadPoints(characterId: string): Promise<CharacterPoints> {
+	await lockedCardsReady();
 	const [currencies, conversions, balances, ledger, trees, nodes, unlocks] = await Promise.all([
 		db().from('point_currencies').select('*').order('sort'),
 		db().from('point_conversions').select('*').order('id'),
@@ -814,6 +821,7 @@ export interface CharacterPageData {
 
 /** One character's public page, or null when it doesn't exist or isn't public yet. */
 export async function loadCharacterPage(id: string): Promise<CharacterPageData | null> {
+	await lockedCardsReady();
 	const { data, error } = await db().rpc('character_page', { p_character: id });
 	fail(error);
 	if (!data) return null;

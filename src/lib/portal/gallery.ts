@@ -1,6 +1,7 @@
 // The character gallery: every approved character, as the public `gallery` view hands them out.
 // Encrypted characters (and sealed families' members) come with their name and player only:
 // the view itself leaves their sheet out, so nothing about them reaches the browser.
+import { lockedCardsReady } from './lockedCards.ts';
 import { supabase } from '../supabase.ts';
 import { systemById } from './systems.ts';
 
@@ -44,6 +45,7 @@ interface Row {
 }
 
 export async function loadGallery(): Promise<{ characters: GalleryCharacter[]; families: GalleryFamily[] }> {
+	await lockedCardsReady();
 	if (!supabase) throw new Error('The portal is not connected to its database.');
 	const [chars, fams] = await Promise.all([
 		supabase

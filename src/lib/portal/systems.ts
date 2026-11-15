@@ -54,6 +54,8 @@ export interface Field {
 	setByRoll?: boolean;
 	/** For list columns: other cells to fill in when this one is picked (e.g. an item's slot). */
 	derive?: (value: string) => Record<string, string>;
+	/** Shows a wallet balance (point_currencies.field): only the wallet changes it. */
+	tracked?: boolean;
 }
 
 /** A move every card of a system has (e.g. Elemental Blast): shown with the skills, not editable. */
@@ -99,6 +101,12 @@ export interface SystemDef {
 	notes?: string[];
 	/** Parts of the system a new character can only start with if staff permit it. */
 	extras?: Extra[];
+	/** A Permission Based system whose card comes from the database (see lockedCards.ts). */
+	locked?: boolean;
+	/** Locked, and this player can't see inside it: just its name. */
+	stub?: boolean;
+	/** Its tile in the system picker, for systems the picker doesn't describe itself. */
+	tile?: { summary: string; color: string };
 }
 
 /** A Permission Based start, mirrored from the system's Index pages. */
