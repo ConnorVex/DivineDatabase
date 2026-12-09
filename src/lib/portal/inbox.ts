@@ -39,7 +39,7 @@ export const KIND_LABEL: Record<InboxKind, string> = {
 	tryout: 'Tryout',
 	inheritance: 'Inheritance roll',
 	sealed_access: 'Sealed family',
-	mafo: 'M:AFO',
+	mafo: 'All For One',
 	encryption: 'Encryption',
 	override: 'Staff override',
 	note: 'Staff note',

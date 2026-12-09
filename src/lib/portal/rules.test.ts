@@ -877,13 +877,26 @@ test('M:AFO storage: slots, Singularity and decay', async () => {
 	assert.deepEqual(u.map((x) => [x.id, x.used, x.over]), [['quirk', 53, false], ['ability', 0, false], ['conduit', 81, false]]);
 	assert.equal(inSingularity({ items: [...items, item('conduit', 8)], capacity: cap } as never), true);
 	assert.equal(inSingularity({ items: [...items, item('conduit', 8)], capacity: { ...cap, unlimited: true } } as never), false);
-	const ab = { kind: 'ability' as const, status: 'stored' as const, decayed: false, rp_left: 2 };
+	const ab = { decays: true, status: 'stored' as const, decayed: false, rp_left: 2 };
 	assert.equal(decayLeft(ab), '2 RP left');
 	assert.equal(decayLeft({ ...ab, rp_left: null }), null);
 	assert.equal(decayLeft({ ...ab, decayed: true }), null);
-	assert.equal(decayLeft({ ...ab, kind: 'quirk' }), null);
+	assert.equal(decayLeft({ ...ab, decays: false }), null);
 	assert.equal(mafoCard(true).fields.mafo, 'Weaker');
 	assert.ok(isMafoCard(mafoCard(false)) && !isMafoCard({ fields: {} }));
+});
+
+test('AFO: Quirks only, 30 slots, its own card', async () => {
+	const { mafoUsage, inSingularity, afoCard, isAfoCard, isMafoCard } = await import('./mafoCards.ts');
+	const cap = { quirk: 30, ability: 0, conduit: 0, unlimited: false, decayRp: 3, stableSince: null, conduitTransfer: false };
+	const q = (n: number) => Array.from({ length: n }, () => ({ kind: 'quirk' as const, slots: 1, status: 'stored' as const, decayed: false }));
+	assert.deepEqual(mafoUsage({ items: q(30), capacity: cap } as never).map((x) => [x.id, x.used, x.cap]), [['quirk', 30, 30]]);
+	assert.equal(inSingularity({ items: q(31), capacity: cap } as never), true);
+	assert.equal(inSingularity({ items: q(15), capacity: { ...cap, quirk: 15 } } as never), false);
+	const c = afoCard(true);
+	assert.equal(c.fields.afo, 'Weaker');
+	assert.equal(c.powerLink?.powerId, 'afo');
+	assert.ok(isAfoCard(c) && !isMafoCard(c) && !isAfoCard({ fields: {} }));
 });
 
 test('Awakenings are a log: old counts convert, and each entry says what it gave', async () => {

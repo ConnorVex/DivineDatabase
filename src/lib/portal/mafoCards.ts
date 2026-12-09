@@ -1,10 +1,13 @@
 // Maximum All For One (M:AFO): a custom Quirk that steals Quirks, Abilities and Conduits, stores them
-// and gives them to others. The database does the moving (see the maximum_all_for_one migration);
+// and gives them to others. All For One (AFO) is the original: it steals only regular Quirks, 30 slots, no MQP. The database does the moving (see the maximum_all_for_one migration);
 // this file is the card, the storage maths and the wording, with no database calls, so tests can use it.
 import type { SystemEntry } from './sheet.ts';
 
 export const MAFO_TREE = 'mha-mafo';
 export type MafoKind = 'quirk' | 'ability' | 'conduit';
+/** Which All For One: Maximum (M:AFO) or the original (AFO). They share the storage system. */
+export type MafoLine = 'mafo' | 'afo';
+export const LINE_SHORT: Record<MafoLine, string> = { mafo: 'M:AFO', afo: 'AFO' };
 export const MAFO_KINDS: { id: MafoKind; label: string; plural: string }[] = [
 	{ id: 'quirk', label: 'Quirk', plural: 'Quirks' },
 	{ id: 'ability', label: 'Ability', plural: 'Abilities' },
@@ -17,7 +20,7 @@ export interface MafoCapacity {
 	conduit: number;
 	/** Infinite Capacity: no storage limits. */
 	unlimited: boolean;
-	/** RP a stolen Ability lasts before it decays. Staff count the RP down. */
+	/** RP a decaying power (M:AFO: an Ability, AFO: an unstable Quirk) lasts before it's gone. Staff count the RP down. */
 	decayRp: number;
 	/** When Ability Stabilization was bought (Abilities stop decaying from then). */
 	stableSince: string | null;
@@ -38,9 +41,11 @@ export interface MafoItem {
 	transferred_to: string | null;
 	decayed: boolean;
 	decayed_at: string | null;
+	/** Whether it decays: always for an M:AFO Ability; for an AFO Quirk, when it was unstable (staff can change it). */
+	decays: boolean;
 	/** RP staff have counted against this Ability so far. */
 	rp_used: number;
-	/** RP left before it decays: null when it doesn't decay (not an Ability, given away, decayed or stabilised). */
+	/** RP left before it decays: null when it doesn't decay (doesn't decay, given away, decayed or stabilised). */
 	rp_left: number | null;
 	card: SystemEntry;
 }
@@ -60,6 +65,7 @@ export interface MafoRequest {
 
 export interface MafoState {
 	card_key: string;
+	line: MafoLine;
 	weaker: boolean;
 	/** The viewer is staff: they count decay and edit storage directly. */
 	staff: boolean;
@@ -81,6 +87,8 @@ export interface MafoTargetCard {
 	mqp?: number;
 	name?: string;
 	error?: string;
+	/** AFO: this Quirk is unstable right now, so it would decay in storage. */
+	unstable?: boolean;
 }
 
 export interface MafoTarget {
@@ -97,6 +105,7 @@ export interface MafoQueueItem {
 	requested_at: string;
 	holder_id: string;
 	holder_name: string;
+	line: MafoLine;
 	weaker: boolean;
 	victim_name: string | null;
 	card: (MafoTargetCard & { system: string }) | null;
@@ -107,6 +116,7 @@ export interface MafoQueueItem {
 export interface MafoHolder {
 	character_id: string;
 	card_key: string;
+	line: MafoLine;
 	weaker: boolean;
 	free_actions: boolean;
 	name: string;
@@ -168,9 +178,68 @@ export function mafoCard(weaker: boolean, key = Math.random().toString(36).slice
 
 export const isMafoCard = (e: Pick<SystemEntry, 'fields'>) => e.fields.mafo === 'Full' || e.fields.mafo === 'Weaker';
 
-/** Slots used per kind by what's still stored (a decayed Ability no longer takes a slot). */
+const ABOUT_AFO = `The original All For One, the version that survived the Singularity first. On physical contact it steals a Quirk; the target is in a Steal State and can't fight back. It stores what it takes, can give any number of them to one person, and can merge Quirks into Hybrids with no recoil.
+
+**Storage:** 30 Quirk slots, 1 slot per Quirk. Only Quirks: no Abilities or Conduits.
+
+**Steal times:** Emitter 1 turn, Transformation 2 turns, Mutation 3 turns, Accumulation 4 turns.
+
+**Vestige:** previous users live on in a Vestige Realm, and one with a stronger will can take over the holder's body.`;
+
+const DRAWBACKS_AFO = `It can't take evolved Quirks (Plus, Maximum or Infinite variants).
+
+An unstable Quirk lasts about 3 RP in storage before it self-destructs (staff count them), and may take other Quirks with it.
+
+A stolen Quirk with a damaged Quirk Factor comes with that damage. A Quirk can revolt against AFO (roll 1d20 for how many Quirks are lost), though this is virtually unheard of.
+
+**Singularity:** storing more than 30 maxes every stat except Intelligence, and the user dies in 4 turns.`;
+
+const ABOUT_AFO_WEAKER = `A weaker All For One granted by an AFO holder. It steals Quirks on physical contact, stores them and gives them away, with half the storage: 15 Quirk slots.`;
+
+const DRAWBACKS_AFO_WEAKER = `No upgrades, and it can't be passed on.
+
+Only 2 Weaker AFOs can exist at a time.
+
+It can't take evolved Quirks (Plus, Maximum or Infinite variants). An unstable Quirk self-destructs after about 3 RP in storage.
+
+**Singularity:** storing more than 15 maxes every stat except Intelligence, and the user dies in 4 turns.`;
+
+/** Fields an AFO holder fills in: it's an ordinary Quirk otherwise, and can go through Instability. */
+const AFO_OWN = ['type', 'subclass', 'power', 'range', 'factor', 'upgradePoints', 'awakenings', 'awakeningLog', 'variant', 'variantCapabilities'];
+
+export const AFO_TITLE = 'All For One';
+export const afoTitle = (weaker: boolean) => (weaker ? 'Weaker All For One' : AFO_TITLE);
+
+/** The AFO Quirk card Tatsuya's grant adds to a sheet. Locked like a granted power, on top of the card limit. */
+export function afoCard(weaker: boolean, key = Math.random().toString(36).slice(2, 10)): SystemEntry {
+	return {
+		key,
+		system: 'quirk',
+		fields: { name: afoTitle(weaker), type: 'Emitter', subclass: 'None', power: 'No Power', range: 'Physical', variant: 'None', afo: weaker ? 'Weaker' : 'Full' },
+		description: '',
+		skills: [],
+		rollProofs: {},
+		powerLink: {
+			powerId: 'afo',
+			grantId: null,
+			title: afoTitle(weaker),
+			own: AFO_OWN,
+			ownSkills: true,
+			about: weaker ? ABOUT_AFO_WEAKER : ABOUT_AFO,
+			drawbacks: weaker ? DRAWBACKS_AFO_WEAKER : DRAWBACKS_AFO,
+		},
+	};
+}
+
+export const isAfoCard = (e: Pick<SystemEntry, 'fields'>) => e.fields.afo === 'Full' || e.fields.afo === 'Weaker';
+
+/** "Weaker AFO", "Maximum: All For One"… for headings. */
+export const lineTitle = (line: MafoLine, weaker: boolean) => (line === 'afo' ? afoTitle(weaker) : mafoTitle(weaker));
+
+/** Slots used per kind by what's still stored (a decayed power no longer takes a slot). Kinds it can't hold (AFO: Abilities, Conduits) are left out unless something is in them. */
 export function mafoUsage(state: Pick<MafoState, 'items' | 'capacity'>) {
-	return MAFO_KINDS.map((k) => {
+	const holds = (k: MafoKind) => state.capacity.unlimited || state.capacity[k] > 0 || state.items.some((i) => i.kind === k && i.status === 'stored' && !i.decayed);
+	return MAFO_KINDS.filter((k) => holds(k.id)).map((k) => {
 		const used = state.items.filter((i) => i.kind === k.id && i.status === 'stored' && !i.decayed).reduce((n, i) => n + i.slots, 0);
 		const cap = state.capacity[k.id];
 		return { ...k, used, cap, over: !state.capacity.unlimited && used > cap };
@@ -181,8 +250,8 @@ export function mafoUsage(state: Pick<MafoState, 'items' | 'capacity'>) {
 export const inSingularity = (state: Pick<MafoState, 'items' | 'capacity'>) => mafoUsage(state).some((u) => u.over);
 
 /** "2 RP left", "1 RP left", or null when the item doesn't decay. */
-export function decayLeft(item: Pick<MafoItem, 'kind' | 'status' | 'decayed' | 'rp_left'>): string | null {
-	if (item.kind !== 'ability' || item.status !== 'stored' || item.decayed || item.rp_left == null) return null;
+export function decayLeft(item: Pick<MafoItem, 'decays' | 'status' | 'decayed' | 'rp_left'>): string | null {
+	if (!item.decays || item.status !== 'stored' || item.decayed || item.rp_left == null) return null;
 	return `${item.rp_left} RP left`;
 }
 

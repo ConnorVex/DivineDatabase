@@ -21,7 +21,7 @@ export const DENIAL_KINDS: { id: DenialKind; label: string }[] = [
 	{ id: 'equipment', label: 'Equipment' },
 	{ id: 'tryout', label: 'Tryout' },
 	{ id: 'sealed_access', label: 'Sealed family' },
-	{ id: 'mafo', label: 'M:AFO' },
+	{ id: 'mafo', label: 'All For One' },
 ];
 export const denialLabel = (k: DenialKind) => DENIAL_KINDS.find((x) => x.id === k)?.label ?? k;
 

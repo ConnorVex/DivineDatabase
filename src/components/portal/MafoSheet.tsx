@@ -1,12 +1,14 @@
-// Maximum All For One: the storage tab on the M:AFO Quirk card, Tatsuya's grant box, and the admin queue.
+// All For One (Maximum and the original): the storage tab on the Quirk card, Tatsuya's grant box, and the admin queue.
 import { useEffect, useMemo, useState } from 'preact/hooks';
 import {
 	canGrantMafo,
 	cancelMafoRequest,
 	decayLeft,
 	decideMafo,
-	grantMafo,
+	grantAllForOne,
 	inSingularity,
+	LINE_SHORT,
+	lineTitle,
 	loadMafo,
 	loadMafoHolders,
 	loadMafoTargets,
@@ -20,12 +22,14 @@ import {
 	staffAdd,
 	staffEdit,
 	staffRemove,
+	staffSetDecays,
 	staffTick,
 	worth,
 	type MafoEdit,
 	type MafoHolder,
 	type MafoItem,
 	type MafoKind,
+	type MafoLine,
 	type MafoQueueItem,
 	type MafoState,
 	type MafoTarget,
@@ -53,26 +57,31 @@ export function useMafo(characterId: string | null | undefined, cardKey: string)
 	return { state, reload: () => setTick((t) => t + 1) };
 }
 
-/** The M:AFO Storage tab: gauges, what's stored, and (for the holder) steal and give. */
-export function MafoPanel(props: { characterId: string | null | undefined; cardKey: string; weaker: boolean }) {
+/** Whether this holder's steals give MQP (only the Full M:AFO). */
+const getsMqp = (s: Pick<MafoState, 'line' | 'weaker'>) => s.line === 'mafo' && !s.weaker;
+
+/** The storage tab (M:AFO or AFO): gauges, what's stored, and (for the holder) steal and give. */
+export function MafoPanel(props: { characterId: string | null | undefined; cardKey: string; line: MafoLine }) {
 	const { state, reload } = useMafo(props.characterId, props.cardKey);
-	if (!props.characterId) return <p class="pf-help pf-wide">M:AFO storage opens once Tatsuya grants it on an approved character.</p>;
+	const short = LINE_SHORT[props.line];
+	if (!props.characterId) return <p class="pf-help pf-wide">{short} storage opens once Tatsuya grants it on an approved character.</p>;
 	if (state === null) return <p class="pf-help pf-wide">Loading storage…</p>;
-	if (!state) return <p class="pf-help pf-wide">This card isn’t a granted M:AFO, so it has no storage. Only Tatsuya grants Maximum All For One.</p>;
+	if (!state) return <p class="pf-help pf-wide">This card isn’t a granted {short}, so it has no storage. Only Tatsuya grants All For One.</p>;
+	const afo = state.line === 'afo';
 	const usage = mafoUsage(state);
 	const singular = inSingularity(state);
 	const stored = state.items.filter((i) => i.status === 'stored');
 	const given = state.items.filter((i) => i.status === 'transferred');
 	const canAct = state.requests !== null;
 	const stable = Boolean(state.capacity.stableSince);
-	const ticking = stored.filter((i) => i.kind === 'ability' && !i.decayed).length;
+	const ticking = stored.filter((i) => i.decays && !i.decayed).length;
 
 	return (
 		<div class="mafo pf-wide">
 			<div class="mafo-head">
 				<span class="mafo-sigil" aria-hidden="true" />
 				<div>
-					<span class="mafo-kicker">{state.weaker ? 'Weaker M:AFO' : 'Maximum: All For One'}</span>
+					<span class="mafo-kicker">{lineTitle(state.line, state.weaker)}</span>
 					<strong>Storage</strong>
 				</div>
 				{state.capacity.unlimited && <span class="mafo-chip">Infinite Capacity</span>}
@@ -102,7 +111,9 @@ export function MafoPanel(props: { characterId: string | null | undefined; cardK
 				))}
 			</div>
 			<p class="pf-help">
-				{state.weaker
+				{afo
+					? `Only regular Quirks: no Plus, Maximum or Infinite variants. 1 slot each. An unstable Quirk self-destructs after ${state.capacity.decayRp} RP in storage; staff count each RP.`
+					: state.weaker
 					? 'Stolen Abilities decay after 3 RP in storage. Staff count each RP. A Weaker M:AFO has no upgrades.'
 					: stable
 						? 'Ability Stabilization: stolen Abilities no longer decay. MQP from steals is spent on the Skill Tree tab.'
@@ -181,10 +192,10 @@ function StoredItem(props: { item: MafoItem; state: MafoState; holder: string; c
 			<div class="mafo-item-main">
 				<strong>{i.name}</strong>
 				<span class="mafo-item-meta">
-					{worth(i, !state.weaker)} · from {i.source_name || 'unknown'} · {day(i.stolen_at)}
+					{worth(i, getsMqp(state))} · from {i.source_name || 'unknown'} · {day(i.stolen_at)}
 				</span>
-				{left && <span class="mafo-decay">Decays: {left}</span>}
-				{i.decayed && <span class="mafo-decay gone">Decayed</span>}
+				{left && <span class="mafo-decay">{state.line === 'afo' ? 'Unstable' : 'Decays'}: {left}</span>}
+				{i.decayed && <span class="mafo-decay gone">{state.line === 'afo' ? 'Self-destructed' : 'Decayed'}</span>}
 			</div>
 			{props.canAct && !giving && (
 				<button type="button" class="pf-button" disabled={Boolean(locked)} title={locked ?? undefined} onClick={() => setGiving(true)}>
@@ -196,7 +207,7 @@ function StoredItem(props: { item: MafoItem; state: MafoState; holder: string; c
 			{staffMode === 'edit' && (
 				<StaffForm
 					kind={i.kind}
-					weaker={state.weaker}
+					state={state}
 					start={{ name: i.name, tier: i.tier, source: i.source_name, slots: i.slots, mqp: i.mqp }}
 					save={(e) => staffEdit(i.id, e)}
 					saveLabel="Save"
@@ -204,7 +215,7 @@ function StoredItem(props: { item: MafoItem; state: MafoState; holder: string; c
 					onDone={props.onDone}
 				/>
 			)}
-			{staffMode === 'remove' && <StaffRemove item={i} weaker={state.weaker} onClose={() => setStaffMode('')} onDone={props.onDone} />}
+			{staffMode === 'remove' && <StaffRemove item={i} mqp={getsMqp(state)} onClose={() => setStaffMode('')} onDone={props.onDone} />}
 		</li>
 	);
 }
@@ -229,7 +240,7 @@ function useStaffRun(onDone: () => void) {
 	return { busy, msg, setMsg, run };
 }
 
-/** Staff: an RP went by for every stored Ability at once, and adding a power by hand. */
+/** Staff: an RP went by for every decaying power at once, and adding a power by hand. */
 function StaffBar(props: { state: MafoState; holder: string; ticking: number; onDone: () => void }) {
 	const { busy, msg, run } = useStaffRun(props.onDone);
 	const [adding, setAdding] = useState(false);
@@ -240,11 +251,11 @@ function StaffBar(props: { state: MafoState; holder: string; ticking: number; on
 				type="button"
 				class="pf-button"
 				disabled={busy || props.ticking === 0}
-				title={props.ticking === 0 ? 'No stored Abilities are decaying.' : undefined}
+				title={props.ticking === 0 ? 'Nothing stored is decaying.' : undefined}
 				onClick={() =>
 					run(
 						() => staffTick(props.holder, props.state.card_key, null, 1),
-						`Counted 1 RP on ${props.ticking} Abilit${props.ticking === 1 ? 'y' : 'ies'}.`,
+						`Counted 1 RP on ${props.ticking} ${props.state.line === 'afo' ? (props.ticking === 1 ? 'unstable Quirk' : 'unstable Quirks') : props.ticking === 1 ? 'Ability' : 'Abilities'}.`,
 					)
 				}
 			>
@@ -269,17 +280,30 @@ function StaffBar(props: { state: MafoState; holder: string; ticking: number; on
 function StaffItemButtons(props: { item: MafoItem; state: MafoState; holder: string; onMode: (m: 'edit' | 'remove') => void; onDone: () => void }) {
 	const { item: i } = props;
 	const { busy, msg, run } = useStaffRun(props.onDone);
-	const decays = i.kind === 'ability' && i.status === 'stored';
+	const decays = i.decays && i.status === 'stored';
+	// AFO: staff say which Quirks are unstable (M:AFO Abilities always decay).
+	const canToggle = props.state.line === 'afo' && i.status === 'stored' && !i.decayed;
 	return (
 		<div class="mafo-staff-row">
 			{decays && i.rp_left != null && (
-				<button type="button" class="pf-button" disabled={busy} title="Count 1 RP against this Ability" onClick={() => run(() => staffTick(props.holder, props.state.card_key, i.id, 1))}>
+				<button type="button" class="pf-button" disabled={busy} title="Count 1 RP against this power" onClick={() => run(() => staffTick(props.holder, props.state.card_key, i.id, 1))}>
 					−1 RP
 				</button>
 			)}
 			{decays && (i.rp_used > 0 || i.decayed) && (
 				<button type="button" class="pf-button subtle" disabled={busy} title="Take back the last RP counted" onClick={() => run(() => staffTick(props.holder, props.state.card_key, i.id, -1))}>
 					Undo RP
+				</button>
+			)}
+			{canToggle && (
+				<button
+					type="button"
+					class="pf-button subtle"
+					disabled={busy}
+					title={i.decays ? 'It settled: it stops counting down.' : 'It’s unstable: it self-destructs after 3 RP.'}
+					onClick={() => run(() => staffSetDecays(i.id, !i.decays))}
+				>
+					{i.decays ? 'Mark stable' : 'Mark unstable'}
 				</button>
 			)}
 			{i.status === 'stored' && (
@@ -301,18 +325,25 @@ function StaffItemButtons(props: { item: MafoItem; state: MafoState; holder: str
 
 function StaffAdd(props: { state: MafoState; holder: string; onClose: () => void; onDone: () => void }) {
 	const [kind, setKind] = useState<MafoKind>('quirk');
+	const afo = props.state.line === 'afo';
+	const first = tiersFor(props.state, kind)[0];
 	return (
 		<fieldset class="sys-group mafo-form mafo-staff-form">
 			<legend>Add to storage</legend>
-			<p class="pf-help">Puts a power straight into storage, without a steal.{props.state.weaker ? '' : ' Its MQP is added to the holder’s Meta Quirk Points.'}</p>
-			<div class="pf-grid">
-				<SelectField label="Kind" value={kind} options={MAFO_KINDS.map((k) => ({ value: k.id, label: k.label }))} onChange={(v) => setKind(v as MafoKind)} />
-			</div>
+			<p class="pf-help">
+				Puts a {afo ? 'Quirk' : 'power'} straight into storage, without a steal.{getsMqp(props.state) ? ' Its MQP is added to the holder’s Meta Quirk Points.' : ''}
+				{afo ? ' If it’s unstable, use Mark unstable on it after.' : ''}
+			</p>
+			{!afo && (
+				<div class="pf-grid">
+					<SelectField label="Kind" value={kind} options={MAFO_KINDS.map((k) => ({ value: k.id, label: k.label }))} onChange={(v) => setKind(v as MafoKind)} />
+				</div>
+			)}
 			<StaffForm
 				key={kind}
 				kind={kind}
-				weaker={props.state.weaker}
-				start={{ name: '', tier: MAFO_TIERS[kind][0].tier, source: '', slots: MAFO_TIERS[kind][0].slots, mqp: MAFO_TIERS[kind][0].mqp }}
+				state={props.state}
+				start={{ name: '', tier: first.tier, source: '', slots: first.slots, mqp: getsMqp(props.state) ? first.mqp : 0 }}
 				save={(e) => staffAdd(props.holder, props.state.card_key, kind, e)}
 				saveLabel="Add it"
 				onClose={props.onClose}
@@ -322,12 +353,18 @@ function StaffAdd(props: { state: MafoState; holder: string; onClose: () => void
 	);
 }
 
+/** The tiers a holder can store of a kind: AFO only takes regular Quirks, at 1 slot and no MQP. */
+function tiersFor(state: Pick<MafoState, 'line'>, kind: MafoKind) {
+	return state.line === 'afo' ? [{ tier: 'Regular', slots: 1, mqp: 0 }] : MAFO_TIERS[kind];
+}
+
 /** The fields staff fill in to add or fix a stored power. Picking a tier fills in its slots and MQP. */
-function StaffForm(props: { kind: MafoKind; weaker: boolean; start: MafoEdit; save: (e: MafoEdit) => Promise<unknown>; saveLabel: string; onClose: () => void; onDone: () => void }) {
+function StaffForm(props: { kind: MafoKind; state: MafoState; start: MafoEdit; save: (e: MafoEdit) => Promise<unknown>; saveLabel: string; onClose: () => void; onDone: () => void }) {
 	const [e, setE] = useState<MafoEdit>(props.start);
 	const [msg, setMsg] = useState('');
 	const [saving, setSaving] = useState(false);
-	const tiers = MAFO_TIERS[props.kind];
+	const tiers = tiersFor(props.state, props.kind);
+	const mqp = getsMqp(props.state);
 	const set = (patch: Partial<MafoEdit>) => setE((x) => ({ ...x, ...patch }));
 	async function save() {
 		setSaving(true);
@@ -352,18 +389,20 @@ function StaffForm(props: { kind: MafoKind; weaker: boolean; start: MafoEdit; sa
 					options={tiers.map((t) => ({ value: t.tier, label: t.tier }))}
 					onChange={(v) => {
 						const t = tiers.find((x) => x.tier === v)!;
-						set({ tier: v, slots: t.slots, mqp: t.mqp });
+						set({ tier: v, slots: t.slots, mqp: mqp ? t.mqp : e.mqp });
 					}}
 				/>
 				<TextField label="Taken from" value={e.source} onInput={(v) => set({ source: v })} placeholder="Optional: who it came from" />
 				<NumberField label="Slots" value={e.slots} min={0} onInput={(v) => set({ slots: Math.max(0, Math.round(v)) })} />
-				<NumberField
-					label="MQP"
-					value={e.mqp}
-					min={0}
-					onInput={(v) => set({ mqp: Math.max(0, Math.round(v)) })}
-					help={props.weaker ? 'A Weaker M:AFO doesn’t get MQP.' : mqpChange > 0 ? `Gives the holder ${mqpChange} MQP.` : mqpChange < 0 ? `Takes back up to ${-mqpChange} MQP (never more than they have left).` : undefined}
-				/>
+				{props.state.line === 'mafo' && (
+					<NumberField
+						label="MQP"
+						value={e.mqp}
+						min={0}
+						onInput={(v) => set({ mqp: Math.max(0, Math.round(v)) })}
+						help={!mqp ? 'A Weaker M:AFO doesn’t get MQP.' : mqpChange > 0 ? `Gives the holder ${mqpChange} MQP.` : mqpChange < 0 ? `Takes back up to ${-mqpChange} MQP (never more than they have left).` : undefined}
+					/>
+				)}
 			</div>
 			<div class="pw-actions">
 				<button type="button" class="pf-button primary" disabled={saving || !e.name.trim()} onClick={save}>
@@ -382,9 +421,9 @@ function StaffForm(props: { kind: MafoKind; weaker: boolean; start: MafoEdit; sa
 	);
 }
 
-function StaffRemove(props: { item: MafoItem; weaker: boolean; onClose: () => void; onDone: () => void }) {
+function StaffRemove(props: { item: MafoItem; mqp: boolean; onClose: () => void; onDone: () => void }) {
 	const { item: i } = props;
-	const canTake = !props.weaker && i.status === 'stored' && i.mqp > 0;
+	const canTake = props.mqp && i.status === 'stored' && i.mqp > 0;
 	const [take, setTake] = useState(canTake);
 	const { busy, msg, run } = useStaffRun(() => {
 		props.onDone();
@@ -419,18 +458,18 @@ function StaffRemove(props: { item: MafoItem; weaker: boolean; onClose: () => vo
 }
 
 /** Loads who can be stolen from or given to, once, when a form opens. */
-function useTargets(on: boolean) {
+function useTargets(on: boolean, line: MafoLine) {
 	const [targets, setTargets] = useState<MafoTarget[] | null>(null);
 	const [error, setError] = useState('');
 	useEffect(() => {
 		if (!on || targets) return;
-		loadMafoTargets().then(setTargets, (e) => setError(messageOf(e)));
+		loadMafoTargets(line).then(setTargets, (e) => setError(messageOf(e)));
 	}, [on]);
 	return { targets, error };
 }
 
 function GiveBox(props: { item: MafoItem; holder: string; state: MafoState; onClose: () => void; onDone: () => void }) {
-	const { targets, error } = useTargets(true);
+	const { targets, error } = useTargets(true, props.state.line);
 	const [target, setTarget] = useState('');
 	const [note, setNote] = useState('');
 	const [busy, setBusy] = useState(false);
@@ -482,7 +521,7 @@ function GiveBox(props: { item: MafoItem; holder: string; state: MafoState; onCl
 
 function StealBox(props: { holder: string; state: MafoState; onDone: () => void }) {
 	const [open, setOpen] = useState(false);
-	const { targets, error } = useTargets(open);
+	const { targets, error } = useTargets(open, props.state.line);
 	const [victim, setVictim] = useState('');
 	const [card, setCard] = useState('');
 	const [note, setNote] = useState('');
@@ -493,7 +532,8 @@ function StealBox(props: { holder: string; state: MafoState; onDone: () => void 
 	const picked = them?.cards.find((c) => c.key === card);
 	const fits = useMemo(() => {
 		if (!picked?.kind || props.state.capacity.unlimited) return true;
-		const u = mafoUsage(props.state).find((x) => x.id === picked.kind)!;
+		const u = mafoUsage(props.state).find((x) => x.id === picked.kind);
+		if (!u) return false;
 		return u.used + (picked.slots ?? 0) <= u.cap;
 	}, [picked, props.state]);
 
@@ -524,8 +564,9 @@ function StealBox(props: { holder: string; state: MafoState; onDone: () => void 
 			<legend>Steal a power</legend>
 			<p class="pf-help">
 				{free
-					? 'Tatsuya lets this M:AFO act without approval: the steal happens right away.'
+					? `Tatsuya lets this ${LINE_SHORT[props.state.line]} act without approval: the steal happens right away.`
 					: 'An admin approves every steal. Once they do, the card leaves the other character’s sheet and lands in storage.'}
+				{props.state.line === 'afo' && ' Only regular Quirks can be taken, and an unstable one self-destructs after 3 RP.'}
 			</p>
 			<div class="pf-grid">
 				<SelectField
@@ -542,9 +583,9 @@ function StealBox(props: { holder: string; state: MafoState; onDone: () => void 
 					value={card}
 					disabled={!them}
 					placeholder="Pick a card…"
-					options={(them?.cards ?? []).map((c) => ({ value: c.key, label: c.error ? `${c.system === 'infamous' ? 'Conduit' : 'Card'}: ${c.error}` : `${c.name} · ${worth(c, !props.state.weaker)}`, disabled: Boolean(c.error) }))}
+					options={(them?.cards ?? []).map((c) => ({ value: c.key, label: c.error ? `${c.system === 'infamous' ? 'Conduit' : 'Card'}: ${c.error}` : `${c.name} · ${worth(c, getsMqp(props.state))}${c.unstable ? ' · unstable' : ''}`, disabled: Boolean(c.error) }))}
 					onChange={setCard}
-					help={picked && !fits ? 'This goes over capacity: Singularity.' : undefined}
+					help={picked && !fits ? 'This goes over capacity: Singularity.' : picked?.unstable ? 'Unstable: it self-destructs after 3 RP in storage. Give it away before then.' : undefined}
 				/>
 				<TextField label="Note" value={note} placeholder="Optional: the RP where it happened" onInput={setNote} />
 			</div>
@@ -565,7 +606,7 @@ function StealBox(props: { holder: string; state: MafoState; onDone: () => void 
 	);
 }
 
-/** Tatsuya only: grant M:AFO (Full or Weaker), let it act without approval, or take it away. */
+/** Tatsuya only: grant M:AFO or AFO (Full or Weaker), let it act without approval, or take it away. */
 export function MafoAdmin({ characterId }: { characterId: string }) {
 	const [allowed, setAllowed] = useState(false);
 	const [holders, setHolders] = useState<MafoHolder[] | null>(null);
@@ -581,7 +622,7 @@ export function MafoAdmin({ characterId }: { characterId: string }) {
 	}, []);
 	if (!allowed || !holders) return null;
 	const mine = holders.find((h) => h.character_id === characterId);
-	const weakerCount = holders.filter((h) => h.weaker).length;
+	const weakerCount = (line: MafoLine) => holders.filter((h) => h.weaker && (h.line ?? 'mafo') === line).length;
 
 	async function run(fn: () => Promise<void>, done: string) {
 		setBusy(true);
@@ -600,11 +641,11 @@ export function MafoAdmin({ characterId }: { characterId: string }) {
 
 	return (
 		<div class="ov-pillar mafo-admin">
-			<h4 class="pf-subhead">Maximum All For One</h4>
+			<h4 class="pf-subhead">All For One</h4>
 			{mine ? (
 				<>
 					<p class="pf-help">
-						Has {mine.weaker ? 'a Weaker' : 'the Full'} M:AFO since {day(mine.granted_at)}. Only you see this.
+						Has {mine.weaker ? 'a Weaker' : 'the Full'} {LINE_SHORT[mine.line ?? 'mafo']} since {day(mine.granted_at)}. Only you see this.
 					</p>
 					<label class="mafo-toggle">
 						<input type="checkbox" checked={mine.free_actions} disabled={busy} onChange={(e) => run(() => setMafoFree(characterId, mine.card_key, e.currentTarget.checked), e.currentTarget.checked ? 'Steals and gives now skip approval.' : 'Steals and gives need approval again.')} />
@@ -614,7 +655,7 @@ export function MafoAdmin({ characterId }: { characterId: string }) {
 						{confirm ? (
 							<>
 								<span class="pf-help">Takes the card and its storage away. Powers already given stay where they are.</span>
-								<button type="button" class="pf-button danger" disabled={busy} onClick={() => run(() => revokeMafo(characterId, mine.card_key), 'M:AFO taken away.')}>
+								<button type="button" class="pf-button danger" disabled={busy} onClick={() => run(() => revokeMafo(characterId, mine.card_key), `${LINE_SHORT[mine.line ?? 'mafo']} taken away.`)}>
 									Take it away
 								</button>
 								<button type="button" class="pf-button subtle" onClick={() => setConfirm(false)}>
@@ -623,22 +664,28 @@ export function MafoAdmin({ characterId }: { characterId: string }) {
 							</>
 						) : (
 							<button type="button" class="pf-button subtle" onClick={() => setConfirm(true)}>
-								Take M:AFO away…
+								Take {LINE_SHORT[mine.line ?? 'mafo']} away…
 							</button>
 						)}
 					</div>
 				</>
 			) : (
 				<>
-					<p class="pf-help">Adds the M:AFO Quirk card to this character, approved sheet included, on top of their card limit. Only you see this.</p>
-					<div class="ov-pillar-row">
-						<button type="button" class="pf-button primary" disabled={busy} onClick={() => run(() => grantMafo(characterId, false), 'Granted Maximum All For One.')}>
-							Grant M:AFO
-						</button>
-						<button type="button" class="pf-button" disabled={busy || weakerCount >= 2} title={weakerCount >= 2 ? 'There are already 2 Weaker M:AFOs.' : undefined} onClick={() => run(() => grantMafo(characterId, true), 'Granted a Weaker M:AFO.')}>
-							Grant a Weaker M:AFO ({weakerCount}/2)
-						</button>
-					</div>
+					<p class="pf-help">Adds the Quirk card to this character, approved sheet included, on top of their card limit. A character can hold one All For One. Only you see this.</p>
+					{(['mafo', 'afo'] as const).map((line) => {
+						const w = weakerCount(line);
+						const short = LINE_SHORT[line];
+						return (
+							<div class="ov-pillar-row" key={line}>
+								<button type="button" class="pf-button primary" disabled={busy} onClick={() => run(() => grantAllForOne(characterId, line, false), `Granted ${lineTitle(line, false)}.`)}>
+									Grant {short}
+								</button>
+								<button type="button" class="pf-button" disabled={busy || w >= 2} title={w >= 2 ? `There are already 2 Weaker ${short}s.` : undefined} onClick={() => run(() => grantAllForOne(characterId, line, true), `Granted a Weaker ${short}.`)}>
+									Grant a Weaker {short} ({w}/2)
+								</button>
+							</div>
+						);
+					})}
 				</>
 			)}
 			{msg && (
@@ -650,9 +697,9 @@ export function MafoAdmin({ characterId }: { characterId: string }) {
 	);
 }
 
-/** The admin inbox's M:AFO queue: every steal and give waiting for approval. */
+/** The admin inbox's All For One queue (M:AFO and AFO): every steal and give waiting for approval. */
 export function MafoQueue(props: { items: MafoQueueItem[]; onDone: () => void }) {
-	if (!props.items.length) return <p class="pf-empty">No M:AFO requests waiting. 🎉</p>;
+	if (!props.items.length) return <p class="pf-empty">No All For One requests waiting. 🎉</p>;
 	return (
 		<div class="mafo-queue">
 			<p class="pf-intro">Approving does it now: a steal takes the card off the other character’s approved sheet into storage, and a give adds the power to the target as an extra card.</p>
@@ -683,13 +730,13 @@ function QueueRow({ r, onDone }: { r: MafoQueueItem; onDone: () => void }) {
 			<div class="mafo-qhead">
 				<span class={`mafo-qtag ${r.action}`}>{r.action === 'steal' ? 'Steal' : 'Give'}</span>
 				<strong>{r.holder_name}</strong>
-				{r.weaker && <span class="mafo-chip">Weaker</span>}
+				<span class="mafo-chip">{r.weaker ? 'Weaker ' : ''}{LINE_SHORT[r.line ?? 'mafo']}</span>
 				<span class="pf-help">{day(r.requested_at)}</span>
 			</div>
 			<p class="mafo-qwhat">
 				{r.action === 'steal' ? (
 					<>
-						Steal <strong>{r.card?.name ?? 'a card that’s gone'}</strong> {r.card?.kind && `(${worth(r.card, !r.weaker)})`} from <strong>{r.victim_name}</strong>
+						Steal <strong>{r.card?.name ?? 'a card that’s gone'}</strong> {r.card?.kind && `(${worth(r.card, (r.line ?? 'mafo') === 'mafo' && !r.weaker)})`} from <strong>{r.victim_name}</strong>
 					</>
 				) : (
 					<>

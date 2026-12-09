@@ -84,7 +84,7 @@ const KINDS = [
 	{ id: 'families', label: 'New families', icon: '🏛️' },
 	{ id: 'perks', label: 'Family perks', icon: '✨' },
 	{ id: 'equipment', label: 'Equipment', icon: '⚔️' },
-	{ id: 'mafo', label: 'M:AFO', icon: '🌀' },
+	{ id: 'mafo', label: 'All For One', icon: '🌀' },
 ] as const;
 type Kind = (typeof KINDS)[number]['id'] | 'players' | 'claims' | 'powers' | 'canon' | 'site' | 'denials';
 const kindFromUrl = (): Kind => {

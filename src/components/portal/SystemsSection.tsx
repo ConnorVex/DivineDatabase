@@ -980,7 +980,7 @@ function PowerSource(props: { entry: SystemEntry; grants?: MyPowerGrant[]; disab
 	return (
 		<div class="pf-wide ab-source pw-source">
 			<p class="pf-help">
-				<strong>Granted power.</strong> {link.powerId === 'mafo' ? 'Tatsuya granted it to you.' : 'An admin designed it and granted it to you.'} Its stats{link.ownSkills ? '' : ', skills'} and skill tree are set; {link.own.length || link.ownSkills ? 'fill in the parts left open and ' : ''}describe how your character uses it below.
+				<strong>Granted power.</strong> {link.powerId === 'mafo' || link.powerId === 'afo' ? 'Tatsuya granted it to you.' : 'An admin designed it and granted it to you.'} Its stats{link.ownSkills ? '' : ', skills'} and skill tree are set; {link.own.length || link.ownSkills ? 'fill in the parts left open and ' : ''}describe how your character uses it below.
 			</p>
 			<PowerTags tags={link.tags} />
 			{link.about.trim() && <div class="pw-about" dangerouslySetInnerHTML={richText(link.about)} />}
@@ -1133,7 +1133,7 @@ type Block =
 	| { kind: 'ocular' }
 	/** Fire Force: the character's Pillar and its Adolla Burst perks (only Pillars get the tab). */
 	| { kind: 'pillar' }
-	/** Maximum All For One: storage, steals and gives (only on an M:AFO Quirk card). */
+	/** All For One (M:AFO or AFO): storage, steals and gives (only on a granted All For One Quirk card). */
 	| { kind: 'mafo' };
 
 interface PanelTab {
@@ -1198,6 +1198,8 @@ const PANELS: Record<string, PanelDef> = {
 			// M:AFO is already the Maximum Variant and never goes through Instability.
 			{ ...potentialTab('variant', 'Instability & Variant'), when: (f) => !f.mafo },
 			{ id: 'mafo', label: 'M:AFO Storage', when: (f) => f.mafo === 'Full' || f.mafo === 'Weaker', blocks: [{ kind: 'mafo' }] },
+			// The original All For One is an ordinary Quirk otherwise, so it keeps Instability.
+			{ id: 'afo', label: 'AFO Storage', when: (f) => f.afo === 'Full' || f.afo === 'Weaker', blocks: [{ kind: 'mafo' }] },
 			TREE_TAB,
 		],
 	},
@@ -1971,7 +1973,7 @@ function SystemPanel(props: Props & { entry: SystemEntry; def: SystemDef; tab: s
 			case 'pillar':
 				return pillar ? <PillarCard key={i} pillar={pillar} /> : null;
 			case 'mafo':
-				return <MafoPanel key={i} characterId={props.roller.characterId} cardKey={entry.key} weaker={f.mafo === 'Weaker'} />;
+				return <MafoPanel key={i} characterId={props.roller.characterId} cardKey={entry.key} line={f.afo ? 'afo' : 'mafo'} />;
 			case 'ocular':
 				return (
 					<OcularPanel
@@ -2435,7 +2437,7 @@ export function SystemsSection(props: Props) {
 								</div>
 								{currentEntry.familyLink && <span class="df-tag family">Family ability</span>}
 								{currentEntry.powerLink && <span class="df-tag family">Granted power</span>}
-								{currentEntry.mafoGift && <span class="df-tag family" title="On top of the usual card limit.">Given by {currentEntry.mafoGift.from}</span>}
+								{currentEntry.mafoGift && <span class="df-tag family" title="On top of the usual card limit.">Given by {currentEntry.mafoGift.from} ({currentEntry.mafoGift.line === 'afo' ? 'AFO' : 'M:AFO'})</span>}
 								{priorityKey === currentEntry.key ? (
 									<span class="df-tag priority">Priority</span>
 								) : (

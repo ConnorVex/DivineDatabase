@@ -380,8 +380,8 @@ function AbilityTabs(props: ArticleProps) {
 				)}
 				{e.powerLink && e.powerLink.powerId !== 'mafo' && props.characterId && <EvolutionMeter characterId={props.characterId} cardKey={e.key} compact />}
 				{e.evolvedFrom?.length ? <p class="wk-sub-label">Evolved from {e.evolvedFrom.map((x) => x.from).join(' → ')}</p> : null}
-				{e.powerLink?.powerId === 'mafo' && props.characterId && <MafoSummary characterId={props.characterId} cardKey={e.key} />}
-				{e.mafoGift && <p class="wk-sub-label">Given by {e.mafoGift.from} (Maximum: All For One)</p>}
+				{(e.powerLink?.powerId === 'mafo' || e.powerLink?.powerId === 'afo') && props.characterId && <MafoSummary characterId={props.characterId} cardKey={e.key} />}
+				{e.mafoGift && <p class="wk-sub-label">Given by {e.mafoGift.from} ({e.mafoGift.line === 'afo' ? 'All For One' : 'Maximum: All For One'})</p>}
 				{e.description && <Prose value={e.description} />}
 
 				{(factGroups.length > 0 || extras.length > 0) && (

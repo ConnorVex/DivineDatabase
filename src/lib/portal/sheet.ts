@@ -71,7 +71,8 @@ export interface SystemEntry {
 	familyLink?: FamilyLink;
 	powerLink?: PowerLink;
 	/** Given by a Maximum All For One holder: on top of the usual card limit. */
-	mafoGift?: { from: string; at: string };
+	/** Given by an All For One holder: line says which (older gifts have none, and were M:AFO). */
+	mafoGift?: { from: string; at: string; line?: 'mafo' | 'afo' };
 	/** The stages this granted power evolved through. */
 	evolvedFrom?: { from: string; to: string; at: string }[];
 	/** The player's own skill tree for this card (optional). */

@@ -1,6 +1,6 @@
 // Maximum All For One: the database calls. The card and the maths are in mafoCards.ts.
 import { supabase } from '../supabase.ts';
-import { mafoCard, type MafoHolder, type MafoQueueItem, type MafoRequest, type MafoState, type MafoTarget } from './mafoCards.ts';
+import { afoCard, mafoCard, type MafoHolder, type MafoLine, type MafoQueueItem, type MafoRequest, type MafoState, type MafoTarget } from './mafoCards.ts';
 
 export * from './mafoCards.ts';
 
@@ -16,7 +16,8 @@ async function call<T>(fn: string, args: Record<string, unknown> = {}): Promise<
 
 /** The character's M:AFO cards, for anyone who can see its sheet. */
 export const loadMafo = (characterId: string) => (supabase ? call<MafoState[]>('mafo_state', { p_character: characterId }) : Promise.resolve([]));
-export const loadMafoTargets = () => call<MafoTarget[]>('mafo_targets');
+/** Who could be stolen from or given to, with what each card is worth to this line. */
+export const loadMafoTargets = (line: MafoLine) => call<MafoTarget[]>('mafo_targets', { p_line: line });
 export const loadMafoQueue = () => call<MafoQueueItem[]>('mafo_queue');
 export const loadMafoHolders = () => call<MafoHolder[]>('mafo_holders_list');
 export const canGrantMafo = () => (supabase ? call<boolean>('can_grant_mafo').catch(() => false) : Promise.resolve(false));
@@ -28,7 +29,8 @@ export const requestTransfer = (holder: string, card: string, item: number, targ
 export const cancelMafoRequest = (id: number) => call<void>('cancel_mafo_request', { p_id: id });
 export const decideMafo = (id: number, approve: boolean, reason: string) => call<void>('decide_mafo_request', { p_id: id, p_approve: approve, p_reason: reason });
 
-export const grantMafo = (characterId: string, weaker: boolean) => call<void>('grant_mafo', { p_character: characterId, p_card: mafoCard(weaker), p_weaker: weaker });
+export const grantAllForOne = (characterId: string, line: MafoLine, weaker: boolean) =>
+	call<void>('grant_all_for_one', { p_character: characterId, p_card: line === 'afo' ? afoCard(weaker) : mafoCard(weaker), p_line: line, p_weaker: weaker });
 export const setMafoFree = (characterId: string, card: string, on: boolean) => call<void>('set_mafo_free', { p_character: characterId, p_card: card, p_on: on });
 export const revokeMafo = (characterId: string, card: string) => call<void>('revoke_mafo', { p_character: characterId, p_card: card });
 
@@ -47,4 +49,6 @@ export const staffAdd = (holder: string, card: string, kind: string, e: MafoEdit
 	call<number>('mafo_staff_add', { p_holder: holder, p_card: card, p_kind: kind, p_tier: e.tier, p_name: e.name, p_source: e.source, p_slots: e.slots, p_mqp: e.mqp });
 export const staffEdit = (item: number, e: MafoEdit) =>
 	call<void>('mafo_staff_edit', { p_item: item, p_name: e.name, p_tier: e.tier, p_source: e.source, p_slots: e.slots, p_mqp: e.mqp });
+/** Whether a stored power decays (an AFO Quirk that was unstable, or settled down). */
+export const staffSetDecays = (item: number, on: boolean) => call<void>('mafo_staff_set_decays', { p_item: item, p_on: on });
 export const staffRemove = (item: number, takeMqp: boolean) => call<void>('mafo_staff_remove', { p_item: item, p_take_mqp: takeMqp });
