@@ -17,7 +17,7 @@ export interface MafoCapacity {
 	conduit: number;
 	/** Infinite Capacity: no storage limits. */
 	unlimited: boolean;
-	/** RP (days) before a stolen Ability decays. */
+	/** RP a stolen Ability lasts before it decays. Staff count the RP down. */
 	decayRp: number;
 	/** When Ability Stabilization was bought (Abilities stop decaying from then). */
 	stableSince: string | null;
@@ -37,7 +37,11 @@ export interface MafoItem {
 	transferred_at: string | null;
 	transferred_to: string | null;
 	decayed: boolean;
-	decays_at: string | null;
+	decayed_at: string | null;
+	/** RP staff have counted against this Ability so far. */
+	rp_used: number;
+	/** RP left before it decays: null when it doesn't decay (not an Ability, given away, decayed or stabilised). */
+	rp_left: number | null;
 	card: SystemEntry;
 }
 
@@ -57,6 +61,8 @@ export interface MafoRequest {
 export interface MafoState {
 	card_key: string;
 	weaker: boolean;
+	/** The viewer is staff: they count decay and edit storage directly. */
+	staff: boolean;
 	/** Only for the owner and admins. */
 	free_actions: boolean | null;
 	capacity: MafoCapacity;
@@ -113,7 +119,7 @@ const ABOUT_FULL = `A Maximum Variant Quirk: every upgrade on its tree can be un
 
 **Meta Quirk Points (MQP):** every steal gives MQP, which traits don't change. Quirks: Regular 1, Plus 2, Maximum 4, Infinite 10. Abilities: Production 3, Controller 6, Accumulation 8, Transformation 15. Conduits: Elemental 5, Energy 10, Psychic 20, Meta 30, Quantum 50. Spend them on the M:AFO skill tree.`;
 
-const DRAWBACKS_FULL = `A stolen Ability decays 3 RP after it's taken, unless upgrades preserve or stabilise it.
+const DRAWBACKS_FULL = `A stolen Ability decays after 3 RP in storage (staff count them), unless upgrades preserve or stabilise it.
 
 Conduits can't be given to others without Conduit Transference.
 
@@ -127,7 +133,7 @@ const DRAWBACKS_WEAKER = `No upgrades and no Meta Quirk Points.
 
 Only 2 Weaker M:AFOs can exist at a time.
 
-A stolen Ability decays 3 RP after it's taken. Conduits can't be given to others.
+A stolen Ability decays after 3 RP in storage (staff count them). Conduits can't be given to others.
 
 God class Abilities, Biologically Enhanced Conduits, Adolla Bursts, Graces, Blessings and Limited Abilities can't be taken.
 
@@ -174,14 +180,34 @@ export function mafoUsage(state: Pick<MafoState, 'items' | 'capacity'>) {
 /** Over capacity in any storage: the holder is in Singularity. */
 export const inSingularity = (state: Pick<MafoState, 'items' | 'capacity'>) => mafoUsage(state).some((u) => u.over);
 
-/** "2 RP left", "less than 1 RP left", or null when the item doesn't decay. */
-export function decayLeft(item: Pick<MafoItem, 'kind' | 'status' | 'decayed' | 'decays_at' | 'stolen_at'>, cap: Pick<MafoCapacity, 'stableSince'>, now = Date.now()): string | null {
-	if (item.kind !== 'ability' || item.status !== 'stored' || item.decayed || !item.decays_at) return null;
-	if (cap.stableSince && Date.parse(cap.stableSince) <= Date.parse(item.decays_at)) return null;
-	const days = (Date.parse(item.decays_at) - now) / 86_400_000;
-	if (days < 1) return 'less than 1 RP left';
-	return `${Math.ceil(days)} RP left`;
+/** "2 RP left", "1 RP left", or null when the item doesn't decay. */
+export function decayLeft(item: Pick<MafoItem, 'kind' | 'status' | 'decayed' | 'rp_left'>): string | null {
+	if (item.kind !== 'ability' || item.status !== 'stored' || item.decayed || item.rp_left == null) return null;
+	return `${item.rp_left} RP left`;
 }
+
+/** The tiers of each kind, with the slots and MQP the M:AFO rules give them (what a hand-added power starts with). */
+export const MAFO_TIERS: Record<MafoKind, { tier: string; slots: number; mqp: number }[]> = {
+	quirk: [
+		{ tier: 'Regular', slots: 1, mqp: 1 },
+		{ tier: 'Plus', slots: 2, mqp: 2 },
+		{ tier: 'Maximum', slots: 3, mqp: 4 },
+		{ tier: 'Infinite', slots: 50, mqp: 10 },
+	],
+	ability: [
+		{ tier: 'Production', slots: 1, mqp: 3 },
+		{ tier: 'Controller', slots: 1, mqp: 6 },
+		{ tier: 'Accumulation', slots: 1, mqp: 8 },
+		{ tier: 'Transformation', slots: 1, mqp: 15 },
+	],
+	conduit: [
+		{ tier: 'Elemental', slots: 1, mqp: 5 },
+		{ tier: 'Energy', slots: 4, mqp: 10 },
+		{ tier: 'Psychic', slots: 8, mqp: 20 },
+		{ tier: 'Meta', slots: 40, mqp: 30 },
+		{ tier: 'Quantum', slots: 73, mqp: 50 },
+	],
+};
 
 /** What a stolen card is, in a few words: "Maximum Quirk · 3 slots · 4 MQP". */
 export function worth(c: { kind?: MafoKind; tier?: string; slots?: number; mqp?: number }, withMqp = true): string {

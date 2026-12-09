@@ -877,12 +877,11 @@ test('M:AFO storage: slots, Singularity and decay', async () => {
 	assert.deepEqual(u.map((x) => [x.id, x.used, x.over]), [['quirk', 53, false], ['ability', 0, false], ['conduit', 81, false]]);
 	assert.equal(inSingularity({ items: [...items, item('conduit', 8)], capacity: cap } as never), true);
 	assert.equal(inSingularity({ items: [...items, item('conduit', 8)], capacity: { ...cap, unlimited: true } } as never), false);
-	const now = Date.parse('2026-11-10T00:00:00Z');
-	const ab = { kind: 'ability' as const, status: 'stored' as const, decayed: false, stolen_at: '2026-11-08T00:00:00Z', decays_at: '2026-11-11T12:00:00Z' };
-	assert.equal(decayLeft(ab, cap, now), '2 RP left');
-	assert.equal(decayLeft({ ...ab, decays_at: '2026-11-10T06:00:00Z' }, cap, now), 'less than 1 RP left');
-	assert.equal(decayLeft(ab, { stableSince: '2026-11-09T00:00:00Z' }, now), null);
-	assert.equal(decayLeft({ ...ab, kind: 'quirk' }, cap, now), null);
+	const ab = { kind: 'ability' as const, status: 'stored' as const, decayed: false, rp_left: 2 };
+	assert.equal(decayLeft(ab), '2 RP left');
+	assert.equal(decayLeft({ ...ab, rp_left: null }), null);
+	assert.equal(decayLeft({ ...ab, decayed: true }), null);
+	assert.equal(decayLeft({ ...ab, kind: 'quirk' }), null);
 	assert.equal(mafoCard(true).fields.mafo, 'Weaker');
 	assert.ok(isMafoCard(mafoCard(false)) && !isMafoCard({ fields: {} }));
 });

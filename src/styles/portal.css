@@ -12049,6 +12049,9 @@ details.pf-live .wk-infobox-img {
 	color: #fbbf77;
 	font-size: var(--sl-text-xs);
 }
+:root[data-theme='light'] .mafo-decay:not(.gone) {
+	color: #8a4b0b;
+}
 .mafo-decay.gone {
 	background: var(--sl-color-gray-5);
 	color: var(--sl-color-gray-2);
@@ -12070,6 +12073,48 @@ details.pf-live .wk-infobox-img {
 }
 .mafo-steal-open {
 	align-self: flex-start;
+}
+/* Staff: count decay and edit storage directly. */
+.mafo-staff {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem 0.6rem;
+	padding: 0.5rem 0.65rem;
+	border: 1px dashed color-mix(in srgb, var(--pf-accent) 55%, transparent);
+	border-radius: 0.45rem;
+}
+.mafo-staff > *,
+.mafo-staff-row > * {
+	margin: 0;
+}
+.mafo-staff-tag {
+	padding: 0 0.45rem;
+	border-radius: 999px;
+	background: var(--pf-accent);
+	color: var(--pf-ink);
+	font-size: var(--sl-text-xs);
+	font-weight: 600;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+.mafo-staff > .mafo-staff-form {
+	flex: 1 1 100%;
+}
+.mafo-staff-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.35rem;
+}
+.mafo-item > .mafo-staff-form {
+	flex: 1 1 100%;
+	margin: 0.3rem 0 0;
+}
+@media (max-width: 40rem) {
+	.mafo-staff-row {
+		flex: 1 1 100%;
+	}
 }
 .mafo-req {
 	display: flex;

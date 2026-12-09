@@ -31,3 +31,20 @@ export const decideMafo = (id: number, approve: boolean, reason: string) => call
 export const grantMafo = (characterId: string, weaker: boolean) => call<void>('grant_mafo', { p_character: characterId, p_card: mafoCard(weaker), p_weaker: weaker });
 export const setMafoFree = (characterId: string, card: string, on: boolean) => call<void>('set_mafo_free', { p_character: characterId, p_card: card, p_on: on });
 export const revokeMafo = (characterId: string, card: string) => call<void>('revoke_mafo', { p_character: characterId, p_card: card });
+
+// Staff only: count decay and edit storage directly.
+/** An RP went by (change 1) or undo one (-1). item null = every stored Ability on this M:AFO. */
+export const staffTick = (holder: string, card: string, item: number | null, change: 1 | -1) =>
+	call<{ changed: number; decayed: number }>('mafo_staff_tick', { p_holder: holder, p_card: card, p_item: item, p_change: change });
+export interface MafoEdit {
+	name: string;
+	tier: string;
+	source: string;
+	slots: number;
+	mqp: number;
+}
+export const staffAdd = (holder: string, card: string, kind: string, e: MafoEdit) =>
+	call<number>('mafo_staff_add', { p_holder: holder, p_card: card, p_kind: kind, p_tier: e.tier, p_name: e.name, p_source: e.source, p_slots: e.slots, p_mqp: e.mqp });
+export const staffEdit = (item: number, e: MafoEdit) =>
+	call<void>('mafo_staff_edit', { p_item: item, p_name: e.name, p_tier: e.tier, p_source: e.source, p_slots: e.slots, p_mqp: e.mqp });
+export const staffRemove = (item: number, takeMqp: boolean) => call<void>('mafo_staff_remove', { p_item: item, p_take_mqp: takeMqp });

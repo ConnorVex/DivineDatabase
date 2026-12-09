@@ -10,19 +10,27 @@ import {
 	loadMafo,
 	loadMafoHolders,
 	loadMafoTargets,
+	MAFO_KINDS,
+	MAFO_TIERS,
 	mafoUsage,
 	requestSteal,
 	requestTransfer,
 	revokeMafo,
 	setMafoFree,
+	staffAdd,
+	staffEdit,
+	staffRemove,
+	staffTick,
 	worth,
+	type MafoEdit,
 	type MafoHolder,
 	type MafoItem,
+	type MafoKind,
 	type MafoQueueItem,
 	type MafoState,
 	type MafoTarget,
 } from '../../lib/portal/mafo.ts';
-import { SelectField, TextField } from './fields.tsx';
+import { NumberField, SelectField, TextField } from './fields.tsx';
 
 const messageOf = (e: unknown) => (e && typeof e === 'object' && 'message' in e ? String(e.message) : String(e));
 const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -56,6 +64,8 @@ export function MafoPanel(props: { characterId: string | null | undefined; cardK
 	const stored = state.items.filter((i) => i.status === 'stored');
 	const given = state.items.filter((i) => i.status === 'transferred');
 	const canAct = state.requests !== null;
+	const stable = Boolean(state.capacity.stableSince);
+	const ticking = stored.filter((i) => i.kind === 'ability' && !i.decayed).length;
 
 	return (
 		<div class="mafo pf-wide">
@@ -93,13 +103,14 @@ export function MafoPanel(props: { characterId: string | null | undefined; cardK
 			</div>
 			<p class="pf-help">
 				{state.weaker
-					? 'Stolen Abilities decay after 3 RP (1 RP is a day). A Weaker M:AFO has no upgrades.'
-					: state.capacity.stableSince
+					? 'Stolen Abilities decay after 3 RP in storage. Staff count each RP. A Weaker M:AFO has no upgrades.'
+					: stable
 						? 'Ability Stabilization: stolen Abilities no longer decay. MQP from steals is spent on the Skill Tree tab.'
-						: `Stolen Abilities decay after ${state.capacity.decayRp} RP (1 RP is a day). MQP from steals is spent on the Skill Tree tab.`}
+						: `Stolen Abilities decay after ${state.capacity.decayRp} RP in storage. Staff count each RP. MQP from steals is spent on the Skill Tree tab.`}
 			</p>
 
 			<h4 class="pf-subhead">Stored</h4>
+			{state.staff && <StaffBar state={state} holder={props.characterId} ticking={stable ? 0 : ticking} onDone={reload} />}
 			{stored.length ? (
 				<ul class="mafo-items">
 					{stored.map((i) => (
@@ -162,7 +173,8 @@ export function MafoPanel(props: { characterId: string | null | undefined; cardK
 function StoredItem(props: { item: MafoItem; state: MafoState; holder: string; canAct: boolean; onDone: () => void }) {
 	const { item: i, state } = props;
 	const [giving, setGiving] = useState(false);
-	const left = decayLeft(i, state.capacity);
+	const [staffMode, setStaffMode] = useState<'' | 'edit' | 'remove'>('');
+	const left = decayLeft(i);
 	const locked = i.decayed ? 'Decayed' : i.kind === 'conduit' && !state.capacity.conduitTransfer ? 'Needs Conduit Transference to give' : null;
 	return (
 		<li class={`mafo-item mafo-${i.kind}${i.decayed ? ' decayed' : ''}`}>
@@ -179,8 +191,230 @@ function StoredItem(props: { item: MafoItem; state: MafoState; holder: string; c
 					Give…
 				</button>
 			)}
+			{state.staff && !giving && !staffMode && <StaffItemButtons item={i} state={state} holder={props.holder} onMode={setStaffMode} onDone={props.onDone} />}
 			{giving && <GiveBox item={i} holder={props.holder} state={state} onClose={() => setGiving(false)} onDone={props.onDone} />}
+			{staffMode === 'edit' && (
+				<StaffForm
+					kind={i.kind}
+					weaker={state.weaker}
+					start={{ name: i.name, tier: i.tier, source: i.source_name, slots: i.slots, mqp: i.mqp }}
+					save={(e) => staffEdit(i.id, e)}
+					saveLabel="Save"
+					onClose={() => setStaffMode('')}
+					onDone={props.onDone}
+				/>
+			)}
+			{staffMode === 'remove' && <StaffRemove item={i} weaker={state.weaker} onClose={() => setStaffMode('')} onDone={props.onDone} />}
 		</li>
+	);
+}
+
+/** Runs a staff action, reports an error, and reloads storage once it worked. */
+function useStaffRun(onDone: () => void) {
+	const [busy, setBusy] = useState(false);
+	const [msg, setMsg] = useState('');
+	async function run(fn: () => Promise<unknown>, done = '') {
+		setBusy(true);
+		setMsg('');
+		try {
+			await fn();
+			setMsg(done);
+			onDone();
+		} catch (e) {
+			setMsg(messageOf(e));
+		} finally {
+			setBusy(false);
+		}
+	}
+	return { busy, msg, setMsg, run };
+}
+
+/** Staff: an RP went by for every stored Ability at once, and adding a power by hand. */
+function StaffBar(props: { state: MafoState; holder: string; ticking: number; onDone: () => void }) {
+	const { busy, msg, run } = useStaffRun(props.onDone);
+	const [adding, setAdding] = useState(false);
+	return (
+		<div class="mafo-staff">
+			<span class="mafo-staff-tag">Staff</span>
+			<button
+				type="button"
+				class="pf-button"
+				disabled={busy || props.ticking === 0}
+				title={props.ticking === 0 ? 'No stored Abilities are decaying.' : undefined}
+				onClick={() =>
+					run(
+						() => staffTick(props.holder, props.state.card_key, null, 1),
+						`Counted 1 RP on ${props.ticking} Abilit${props.ticking === 1 ? 'y' : 'ies'}.`,
+					)
+				}
+			>
+				An RP went by
+			</button>
+			{!adding && (
+				<button type="button" class="pf-button" onClick={() => setAdding(true)}>
+					Add to storage…
+				</button>
+			)}
+			{msg && (
+				<span class="pf-help" role="status">
+					{msg}
+				</span>
+			)}
+			{adding && <StaffAdd state={props.state} holder={props.holder} onClose={() => setAdding(false)} onDone={props.onDone} />}
+		</div>
+	);
+}
+
+/** Staff buttons on one stored power: count or undo an RP, edit, remove. */
+function StaffItemButtons(props: { item: MafoItem; state: MafoState; holder: string; onMode: (m: 'edit' | 'remove') => void; onDone: () => void }) {
+	const { item: i } = props;
+	const { busy, msg, run } = useStaffRun(props.onDone);
+	const decays = i.kind === 'ability' && i.status === 'stored';
+	return (
+		<div class="mafo-staff-row">
+			{decays && i.rp_left != null && (
+				<button type="button" class="pf-button" disabled={busy} title="Count 1 RP against this Ability" onClick={() => run(() => staffTick(props.holder, props.state.card_key, i.id, 1))}>
+					−1 RP
+				</button>
+			)}
+			{decays && (i.rp_used > 0 || i.decayed) && (
+				<button type="button" class="pf-button subtle" disabled={busy} title="Take back the last RP counted" onClick={() => run(() => staffTick(props.holder, props.state.card_key, i.id, -1))}>
+					Undo RP
+				</button>
+			)}
+			{i.status === 'stored' && (
+				<button type="button" class="pf-button subtle" disabled={busy} onClick={() => props.onMode('edit')}>
+					Edit
+				</button>
+			)}
+			<button type="button" class="pf-button subtle" disabled={busy} onClick={() => props.onMode('remove')}>
+				Remove…
+			</button>
+			{msg && (
+				<span class="pf-help" role="status">
+					{msg}
+				</span>
+			)}
+		</div>
+	);
+}
+
+function StaffAdd(props: { state: MafoState; holder: string; onClose: () => void; onDone: () => void }) {
+	const [kind, setKind] = useState<MafoKind>('quirk');
+	return (
+		<fieldset class="sys-group mafo-form mafo-staff-form">
+			<legend>Add to storage</legend>
+			<p class="pf-help">Puts a power straight into storage, without a steal.{props.state.weaker ? '' : ' Its MQP is added to the holder’s Meta Quirk Points.'}</p>
+			<div class="pf-grid">
+				<SelectField label="Kind" value={kind} options={MAFO_KINDS.map((k) => ({ value: k.id, label: k.label }))} onChange={(v) => setKind(v as MafoKind)} />
+			</div>
+			<StaffForm
+				key={kind}
+				kind={kind}
+				weaker={props.state.weaker}
+				start={{ name: '', tier: MAFO_TIERS[kind][0].tier, source: '', slots: MAFO_TIERS[kind][0].slots, mqp: MAFO_TIERS[kind][0].mqp }}
+				save={(e) => staffAdd(props.holder, props.state.card_key, kind, e)}
+				saveLabel="Add it"
+				onClose={props.onClose}
+				onDone={props.onDone}
+			/>
+		</fieldset>
+	);
+}
+
+/** The fields staff fill in to add or fix a stored power. Picking a tier fills in its slots and MQP. */
+function StaffForm(props: { kind: MafoKind; weaker: boolean; start: MafoEdit; save: (e: MafoEdit) => Promise<unknown>; saveLabel: string; onClose: () => void; onDone: () => void }) {
+	const [e, setE] = useState<MafoEdit>(props.start);
+	const [msg, setMsg] = useState('');
+	const [saving, setSaving] = useState(false);
+	const tiers = MAFO_TIERS[props.kind];
+	const set = (patch: Partial<MafoEdit>) => setE((x) => ({ ...x, ...patch }));
+	async function save() {
+		setSaving(true);
+		setMsg('');
+		try {
+			await props.save({ ...e, name: e.name.trim(), source: e.source.trim() });
+			props.onDone();
+			props.onClose();
+		} catch (err) {
+			setMsg(messageOf(err));
+			setSaving(false);
+		}
+	}
+	const mqpChange = e.mqp - props.start.mqp;
+	return (
+		<div class="mafo-form">
+			<div class="pf-grid">
+				<TextField label="Name" value={e.name} onInput={(v) => set({ name: v })} placeholder="What the power is called" />
+				<SelectField
+					label="Tier"
+					value={e.tier}
+					options={tiers.map((t) => ({ value: t.tier, label: t.tier }))}
+					onChange={(v) => {
+						const t = tiers.find((x) => x.tier === v)!;
+						set({ tier: v, slots: t.slots, mqp: t.mqp });
+					}}
+				/>
+				<TextField label="Taken from" value={e.source} onInput={(v) => set({ source: v })} placeholder="Optional: who it came from" />
+				<NumberField label="Slots" value={e.slots} min={0} onInput={(v) => set({ slots: Math.max(0, Math.round(v)) })} />
+				<NumberField
+					label="MQP"
+					value={e.mqp}
+					min={0}
+					onInput={(v) => set({ mqp: Math.max(0, Math.round(v)) })}
+					help={props.weaker ? 'A Weaker M:AFO doesn’t get MQP.' : mqpChange > 0 ? `Gives the holder ${mqpChange} MQP.` : mqpChange < 0 ? `Takes back up to ${-mqpChange} MQP (never more than they have left).` : undefined}
+				/>
+			</div>
+			<div class="pw-actions">
+				<button type="button" class="pf-button primary" disabled={saving || !e.name.trim()} onClick={save}>
+					{props.saveLabel}
+				</button>
+				<button type="button" class="pf-button subtle" onClick={props.onClose}>
+					Cancel
+				</button>
+				{msg && (
+					<span class="pf-help" role="status">
+						{msg}
+					</span>
+				)}
+			</div>
+		</div>
+	);
+}
+
+function StaffRemove(props: { item: MafoItem; weaker: boolean; onClose: () => void; onDone: () => void }) {
+	const { item: i } = props;
+	const canTake = !props.weaker && i.status === 'stored' && i.mqp > 0;
+	const [take, setTake] = useState(canTake);
+	const { busy, msg, run } = useStaffRun(() => {
+		props.onDone();
+		props.onClose();
+	});
+	return (
+		<div class="mafo-form mafo-staff-form">
+			<p class="pf-help">
+				Removes <strong>{i.name}</strong> from storage for good. Nobody gets it back, and any waiting give of it is cancelled.
+			</p>
+			{canTake && (
+				<label class="mafo-toggle">
+					<input type="checkbox" checked={take} onChange={(e) => setTake(e.currentTarget.checked)} />
+					<span>Take back its {i.mqp} MQP (never more than the holder has left)</span>
+				</label>
+			)}
+			<div class="pw-actions">
+				<button type="button" class="pf-button danger" disabled={busy} onClick={() => run(() => staffRemove(i.id, canTake && take))}>
+					Remove it
+				</button>
+				<button type="button" class="pf-button subtle" onClick={props.onClose}>
+					Keep it
+				</button>
+				{msg && (
+					<span class="pf-help" role="status">
+						{msg}
+					</span>
+				)}
+			</div>
+		</div>
 	);
 }
 
