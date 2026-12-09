@@ -53,6 +53,8 @@ import { MafoQueue } from './MafoSheet.tsx';
 import { loadMafoQueue, type MafoQueueItem } from '../../lib/portal/mafo.ts';
 import { grantsWithPowers, type MyPowerGrant } from '../../lib/portal/powers.ts';
 import { MaintenancePanel } from './MaintenancePanel.tsx';
+import { DenialsPanel } from './DenialsPanel.tsx';
+import { canReverseDenials } from '../../lib/portal/denials.ts';
 import { ClaimsPanel } from './ClaimsPanel.tsx';
 import { PlayersView } from './OverridePanel.tsx';
 import { OwnerCard } from './OwnerCard.tsx';
@@ -84,10 +86,10 @@ const KINDS = [
 	{ id: 'equipment', label: 'Equipment', icon: '⚔️' },
 	{ id: 'mafo', label: 'M:AFO', icon: '🌀' },
 ] as const;
-type Kind = (typeof KINDS)[number]['id'] | 'players' | 'claims' | 'powers' | 'canon' | 'site';
+type Kind = (typeof KINDS)[number]['id'] | 'players' | 'claims' | 'powers' | 'canon' | 'site' | 'denials';
 const kindFromUrl = (): Kind => {
 	const t = new URLSearchParams(location.search).get('type');
-	return t === 'players' || t === 'claims' || t === 'powers' || t === 'canon' || t === 'site' || KINDS.some((k) => k.id === t) ? (t as Kind) : 'characters';
+	return t === 'players' || t === 'claims' || t === 'powers' || t === 'canon' || t === 'site' || t === 'denials' || KINDS.some((k) => k.id === t) ? (t as Kind) : 'characters';
 };
 
 const STATUS_LABEL: Record<Status, string> = {
@@ -760,6 +762,11 @@ export default function ReviewDashboard() {
 	useEffect(() => watchPlayer((p, e) => (e ? setError(messageOf(e)) : setMe(p))), []);
 
 	const admin = Boolean(me?.isAdmin);
+	// Tatsuya and Minako: the Denials tool.
+	const [reverser, setReverser] = useState(false);
+	useEffect(() => {
+		if (admin) canReverseDenials().then(setReverser);
+	}, [admin]);
 	const reviewer = admin || ownFamily?.status === 'approved';
 
 	function setKind(k: Kind, player: string | null = k === 'players' ? focus : null) {
@@ -835,14 +842,14 @@ export default function ReviewDashboard() {
 	if (!all) return <p class="portal-status">Loading submissions…</p>;
 
 	const pendingFamilies = families.filter((f) => f.status === 'pending');
-	const counts: Record<Exclude<Kind, 'players' | 'claims' | 'powers' | 'canon' | 'site'>, number> = {
+	const counts: Record<Exclude<Kind, 'players' | 'claims' | 'powers' | 'canon' | 'site' | 'denials'>, number> = {
 		characters: all.filter((c) => c.status === 'pending').length,
 		families: pendingFamilies.length,
 		perks: perks.reduce((n, r) => n + r.perks.length, 0),
 		equipment: equipment.filter((r) => r.status === 'pending').length,
 		mafo: mafo.length,
 	};
-	const shownKind: Kind = admin ? kind : 'characters';
+	const shownKind: Kind = !admin || (kind === 'denials' && !reverser) ? 'characters' : kind;
 
 	const content = (
 		<>
@@ -870,6 +877,7 @@ export default function ReviewDashboard() {
 			{shownKind === 'powers' && <PowersPanel players={[...players.values()]} characters={all} onChanged={load} />}
 			{shownKind === 'canon' && <CanonBuildsPanel universes={universes} />}
 			{shownKind === 'site' && <MaintenancePanel />}
+			{shownKind === 'denials' && <DenialsPanel onChanged={load} />}
 			{shownKind === 'players' && <PlayersView players={[...players.values()]} focus={focus} focusCharacter={focusChar} onFocus={(id) => (setFocusChar(null), setKind('players', id))} />}
 		</>
 	);
@@ -893,6 +901,7 @@ export default function ReviewDashboard() {
 					{ id: 'powers', label: 'Powers', icon: '🔮' },
 					{ id: 'canon', label: 'Canon powers', icon: '📜' },
 					{ id: 'site', label: 'Maintenance', icon: '🛠️' },
+					...(reverser ? [{ id: 'denials' as const, label: 'Denials', icon: '↩️' }] : []),
 				]}
 				active={shownKind}
 				onPick={(k) => setKind(k)}

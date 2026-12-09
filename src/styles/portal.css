@@ -12662,3 +12662,76 @@ details.pf-live .wk-infobox-img {
 .cbx-group-title .pf-help { display: block; margin-top: 0.1rem; font-weight: 400; line-height: 1.35; }
 .wk-skills .ssc-tag { font-size: 0.72rem; }
 .wk-skills .ssc-upgrade-list { font-size: 0.8rem; }
+
+/* ── Admin panel → Denials (Tatsuya and Minako): reopen anything denied ── */
+.dn {
+	display: flex;
+	flex-direction: column;
+	gap: 0.8rem;
+}
+.dn > * {
+	margin: 0;
+}
+.dn-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.6rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.dn-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	margin: 0;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid var(--sl-color-gray-5);
+	border-left: 3px solid #e5484d;
+	border-radius: 0.6rem;
+	background: var(--sl-color-gray-6);
+}
+.dn-row.reopened {
+	border-left-color: #30a46c;
+}
+.dn-row > *,
+.dn-form > *,
+.dn-row .pw-actions > * {
+	margin: 0;
+}
+.dn-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 0.3rem 0.6rem;
+}
+.dn-head > * {
+	margin: 0;
+}
+.dn-tag {
+	padding: 0.05rem 0.5rem;
+	border-radius: 999px;
+	background: color-mix(in srgb, #e5484d 22%, transparent);
+	font-size: var(--sl-text-xs);
+	font-weight: 700;
+	text-transform: uppercase;
+}
+.dn-reason {
+	color: var(--sl-color-gray-2);
+	font-size: var(--sl-text-sm);
+	font-style: italic;
+	overflow-wrap: anywhere;
+}
+.dn-form {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+.dn-done {
+	color: #30a46c;
+	font-size: var(--sl-text-sm);
+	font-weight: 600;
+}
+:root[data-theme='light'] .dn-done {
+	color: #18794e;
+}
