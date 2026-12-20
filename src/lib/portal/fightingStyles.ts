@@ -54,6 +54,15 @@ export interface FightingStyle {
 	about: string;
 	moves: StyleMove[];
 	ultimate: StyleUltimate | null;
+	/** A style a family teaches: its moves come from the family's perk and stay locked. */
+	familyLink?: StyleFamilyLink;
+}
+
+export interface StyleFamilyLink {
+	perkId: string;
+	familyId: string;
+	/** The perk's name when it was linked. */
+	title: string;
 }
 
 interface CatalogMove {
@@ -189,10 +198,11 @@ export function normalizeStyle(raw: unknown): FightingStyle {
 	const s = (raw && typeof raw === 'object' ? raw : {}) as Partial<FightingStyle>;
 	const legacy = s.styleId === undefined;
 	const c = s.styleId ? styleById.get(s.styleId) : legacy ? listedStyle(str(s.name)) : undefined;
-	if (c) return fromCatalog(c, { ...s, moves: Array.isArray(s.moves) ? s.moves : [] });
+	const link = linkOf(s.familyLink);
+	if (c) return withLink(fromCatalog(c, { ...s, moves: Array.isArray(s.moves) ? s.moves : [] }), link);
 	const u = s.ultimate && typeof s.ultimate === 'object' ? (s.ultimate as Partial<StyleUltimate>) : null;
 	const weapon = str(s.weapon) as WeaponType;
-	return {
+	return withLink({
 		name: str(s.name),
 		rollProof: str(s.rollProof),
 		styleId: '',
@@ -210,8 +220,73 @@ export function normalizeStyle(raw: unknown): FightingStyle {
 					passives: Array.isArray(u.passives) ? u.passives.map((p) => ({ name: str(p?.name), effect: str(p?.effect) })) : [],
 				}
 			: null,
+	}, link);
+}
+
+const linkOf = (raw: unknown): StyleFamilyLink | undefined => {
+	const l = raw && typeof raw === 'object' ? (raw as Partial<StyleFamilyLink>) : null;
+	return l?.perkId ? { perkId: str(l.perkId), familyId: str(l.familyId), title: str(l.title) } : undefined;
+};
+const withLink = (s: FightingStyle, link: StyleFamilyLink | undefined): FightingStyle => (link ? { ...s, familyLink: link } : s);
+
+/** What a family perk says about its style: the full design, or (older perks) a class, passive and activation. */
+export interface FamilyStyleRules {
+	styleClass?: string;
+	passive?: string;
+	activation?: string;
+	design?: unknown;
+}
+
+/** The style a family's perk designs, before any member's own Mastery. */
+export function familyDesign(title: string, rules: FamilyStyleRules | undefined): FightingStyle {
+	if (rules?.design && typeof rules.design === 'object') {
+		const d = normalizeStyle({ ...(rules.design as object), rollProof: '' });
+		const plain = { ...d, rollProof: '', moves: d.moves.map((m) => ({ ...m, uses: 0, perk: '', perkNote: '' })) };
+		delete plain.familyLink;
+		return isListed(plain) ? plain : { ...plain, name: title.trim() || plain.name };
+	}
+	// Older perks: just a class, a passive and how it's switched on.
+	const listed = listedStyle(title);
+	if (listed) return fromCatalog(listed);
+	const cls = (rules?.styleClass ?? '').trim().toLowerCase();
+	return {
+		...newCustomStyle(cls === 'flow' ? 'flow' : 'moveset', title.trim()),
+		class: cls === 'flow' ? 'flow' : cls === 'moveset' ? 'moveset' : '',
+		about: str(rules?.activation).trim() ? `How it’s switched on: ${str(rules?.activation).trim()}` : '',
+		moves: str(rules?.passive).trim() ? [{ ...emptyMove('passive'), name: 'Passive', effect: str(rules?.passive).trim() }] : [],
 	};
 }
+
+/** A member's copy of a family's style: the family's design, with the member's roll proof and Mastery kept. */
+export function styleFromFamily(perk: { id: string; family_id: string; title: string; details?: { style?: FamilyStyleRules } | null }, old?: FightingStyle): FightingStyle {
+	const design = familyDesign(perk.title, perk.details?.style);
+	const mine = new Map((old?.moves ?? []).map((m) => [key(m.name), m]));
+	return {
+		...design,
+		rollProof: old?.rollProof ?? '',
+		// A family style with no fixed weapon lets the member keep theirs.
+		weapon: design.weapon || old?.weapon || '',
+		moves: design.moves.map((m) => {
+			const own = mine.get(key(m.name));
+			return own ? { ...m, uses: own.uses, perk: own.perk, perkNote: own.perkNote } : m;
+		}),
+		familyLink: { perkId: perk.id, familyId: perk.family_id, title: perk.title },
+	};
+}
+
+/** Problems with a family's own style design, for the family editor and staff review. */
+export function familyDesignProblems(title: string, rules: FamilyStyleRules | undefined): string[] {
+	if (!rules?.design) return [];
+	const d = familyDesign(title, rules);
+	if (isListed(d)) return [];
+	const out: string[] = [];
+	checkStyle({ ...d, name: d.name || 'The style' }, (level, message) => level === 'error' && out.push(message), { isNew: true });
+	if (!d.class) out.push(`${d.name || 'The style'}: pick Moveset or Flow.`);
+	return out;
+}
+
+/** Whether a member's copy still matches the family's design (ignoring the member's Mastery and roll proof). */
+export const sameDesign = (a: FightingStyle, b: FightingStyle) => styleText(a) === styleText(b) && a.styleId === b.styleId;
 
 export const isListed = (s: FightingStyle) => Boolean(s.styleId && styleById.has(s.styleId));
 export const kindLabel = (s: Pick<FightingStyle, 'class'>, m: Pick<StyleMove, 'kind'>) =>
@@ -228,7 +303,7 @@ export function checkStyle(style: FightingStyle, add: Add, opts: { before?: Figh
 	const where = style.name.trim() || 'A Fighting Style';
 	if (!style.name.trim()) add('error', 'A Fighting Style is missing its name.');
 	const listed = isListed(style);
-	if (!listed) {
+	if (!listed && !style.familyLink) {
 		if (!style.class) add('warning', `${where}: pick Moveset or Flow and write out its moves, so it has real skills.`);
 		const moves = style.moves.filter((m) => m.kind === 'move');
 		const passives = style.moves.filter((m) => m.kind === 'passive');

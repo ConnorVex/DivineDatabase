@@ -10,6 +10,7 @@ import { rankInfo, ranks, rules, traits } from '../../lib/portal/rules.ts';
 import { abilitySystem, familyScope, groupedFields, systemById, systems, visibleFields, type Field, type FieldValue } from '../../lib/portal/systems.ts';
 import { NumberField, SelectField, TextArea, TextField } from '../portal/fields.tsx';
 import { FieldInput, SkillsEditor, defaults } from '../portal/SystemsSection.tsx';
+import { familyDesignProblems } from '../../lib/portal/fightingStyles.ts';
 import { PerkRulesView, blankStyle, blankSystemRules, blankTraitRules, ruleProblems } from './PerkRules.tsx';
 
 type Ability = NonNullable<PerkDetails['ability']>;
@@ -41,6 +42,11 @@ export function blankDetails(kind: PerkKind): PerkDetails {
 export function detailProblems(kind: PerkKind, details: PerkDetails, title: string): string[] {
 	const name = title.trim() || 'A new perk';
 	if (kind === 'trait_slots' || kind === 'system_start' || kind === 'technique' || kind === 'item') return ruleProblems(details, name);
+	if (kind === 'fighting_style') {
+		const st = details.style;
+		if (!st?.design && !(st?.styleClass || st?.passive || st?.activation)) return [`${name}: pick a listed style or design the family’s own.`];
+		return familyDesignProblems(title.trim(), st);
+	}
 	if (kind === 'trait') {
 		if (!details.customTrait) return details.trait ? [] : [`${name}: pick the trait it gives.`];
 		const out: string[] = [];
@@ -413,8 +419,8 @@ const showValue = (v: FieldValue | undefined) =>
 	Array.isArray(v) ? v.map((x) => (typeof x === 'string' ? x : Object.values(x).filter(Boolean).join(' '))).join(', ') : String(v);
 
 /** Read-only view of what a built perk gives. Renders nothing for the other kinds. */
-export function PerkBuilt({ kind, details }: { kind: PerkKind | null; details: PerkDetails | undefined }) {
-	if (kind === 'trait_slots' || kind === 'system_start' || kind === 'fighting_style' || kind === 'technique' || kind === 'item') return <PerkRulesView details={details} />;
+export function PerkBuilt({ kind, details, title }: { kind: PerkKind | null; details: PerkDetails | undefined; title?: string }) {
+	if (kind === 'trait_slots' || kind === 'system_start' || kind === 'fighting_style' || kind === 'technique' || kind === 'item') return <PerkRulesView details={details} title={title} />;
 	if (kind === 'trait' && details?.trait) {
 		const info = traitByName.get(details.trait);
 		const custom = details.customTrait;

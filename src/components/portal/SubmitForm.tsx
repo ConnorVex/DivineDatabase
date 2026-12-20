@@ -880,7 +880,14 @@ export default function SubmitForm() {
 										onInput={(v) => updateSheet((x) => void (x.combat.info = v))}
 										help="Physical expertise and how they fight."
 									/>
-									<StylesSection sheet={s} update={updateSheet} readOnly={readOnly} isEvolution={isEvolution} />
+									<StylesSection
+										sheet={s}
+										update={updateSheet}
+										readOnly={readOnly}
+										isEvolution={isEvolution}
+										familyStyles={familyPerks && familyPerks.filter((p) => p.kind === 'fighting_style')}
+										familyName={(id) => familyChoices?.families.find((f) => f.id === id)?.name ?? 'A family'}
+									/>
 								</Section>
 							</div>
 							<div class="pf-step" hidden={current !== 'systems'}>

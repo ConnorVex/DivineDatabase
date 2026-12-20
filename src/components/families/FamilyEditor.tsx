@@ -691,7 +691,7 @@ function PerkFields({ id, draft, onChange }: { id: string; draft: PerkDraft; onC
 			)}
 			{draft.kind === 'trait_slots' && d.traitRules && <TraitRulesBuilder value={d.traitRules} onChange={(traitRules) => setDetails({ traitRules })} />}
 			{draft.kind === 'system_start' && d.systemRules && <SystemRulesBuilder value={d.systemRules} onChange={(systemRules) => setDetails({ systemRules })} />}
-			{draft.kind === 'fighting_style' && d.style && <StyleBuilder value={d.style} onChange={(style) => setDetails({ style })} />}
+			{draft.kind === 'fighting_style' && d.style && <StyleBuilder value={d.style} title={draft.title} onChange={(style) => setDetails({ style })} />}
 			{draft.kind === 'technique' && <TrackerBuilder value={d.tracker} onChange={(tracker) => setDetails(tracker ? { tracker } : {})} />}
 			{draft.kind === 'item' && <ItemsBuilder value={d.items ?? []} onChange={(items) => setDetails({ items })} />}
 			<label class="pf-check pf-wide">
@@ -715,7 +715,13 @@ function perkSubline(d: PerkDraft) {
 				: d.kind === 'system_start' && d.details.systemRules
 					? systemById.get(d.details.systemRules.system)?.label
 					: d.kind === 'fighting_style'
-						? d.details.style?.styleClass
+						? d.details.style?.design
+							? d.details.style.design.styleId
+								? d.details.style.design.name
+								: d.details.style.design.class === 'flow'
+									? 'Flow'
+									: 'Moveset'
+							: d.details.style?.styleClass
 						: '';
 	const access = PERK_ACCESS.find((a) => a.id === d.access)?.label.replace(/:.*/, '');
 	return [kind, what, access].filter(Boolean).join(' · ');

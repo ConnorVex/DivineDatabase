@@ -16,7 +16,7 @@ import { DEVIL_CLASSES, FEAR_KEYS, TANK_MAX } from './devils.ts';
 import { AFFINITY_TRAIT } from './ghouls.ts';
 import { CONDUIT_FIELDS, ITEMS, PUPPET_TARGETS, puppetsOf } from './conduits.ts';
 import { canonQuirk } from './canonQuirks.ts';
-import { checkStyle } from './fightingStyles.ts';
+import { checkStyle, sameDesign, styleFromFamily, type FightingStyle } from './fightingStyles.ts';
 import { canonIgnition } from './canonIgnitions.ts';
 import { canonStandFields } from './canonStands.ts';
 import { canonConduitFields } from './canonConduits.ts';
@@ -369,6 +369,7 @@ export function checkSheet(sheet: Sheet, given: CheckContext): Issue[] {
 	for (const style of sheet.combat.styles) {
 		const before = ctx.approvedSheet?.combat.styles.find((b) => (b.styleId && b.styleId === style.styleId) || b.name.trim().toLowerCase() === style.name.trim().toLowerCase());
 		checkStyle(style, (level, message) => add(level, 'Combat', message), { before, isNew: !ctx.isEvolution, progressed: ctx.progressed });
+		if (style.familyLink) checkFamilyStyle(style, ctx, add);
 		const n = style.name.trim().toLowerCase();
 		if (n && styleNames.has(n)) add('error', 'Combat', `“${style.name.trim()}” is listed twice.`);
 		styleNames.add(n);
@@ -783,6 +784,21 @@ function checkFamilyLink(entry: SystemEntry, ctx: CheckContext, where: string, a
 }
 
 /** A family trait comes from one of the character's families' trait perks. */
+function checkFamilyStyle(style: FightingStyle, ctx: CheckContext, add: (level: IssueLevel, section: string, message: string) => void) {
+	const link = style.familyLink!;
+	const name = style.name.trim() || link.title;
+	if (link.familyId && !(ctx.families ?? []).includes(link.familyId)) add('error', 'Families', `${name} is a family’s fighting style, but this character isn’t in that family. Remove it.`);
+	if (!ctx.familyPerks) return;
+	const perk = ctx.familyPerks.get(link.perkId);
+	if (!perk || perk.kind !== 'fighting_style') {
+		add('error', 'Combat', `${name}: the family no longer teaches this style. Remove it.`);
+		return;
+	}
+	if (!sameDesign(styleFromFamily(perk, style), style)) add('warning', 'Combat', `${name}: the family changed this style since it was added; reopen the sheet to update it.`);
+	const proof = PROOF_LABEL[perk.access];
+	if (proof && blank(style.rollProof)) add('warning', 'Combat', `${name}: add the ${proof.charAt(0).toLowerCase() + proof.slice(1)}.`);
+}
+
 function checkFamilyTrait(picked: PickedTrait, ctx: CheckContext, add: (level: IssueLevel, section: string, message: string) => void) {
 	if (!picked.perkId) {
 		// Sheets from before family traits were linked: still allowed, but the reviewer should check it.

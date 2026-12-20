@@ -41,7 +41,7 @@ export async function loadFamilyChoices(characterId: string | null): Promise<Fam
 	};
 }
 
-/** A family perk a character can link: a Family ability or a Family trait. */
+/** A family perk a character can link: a Family ability, trait or fighting style. */
 export interface LinkablePerk {
 	id: string;
 	family_id: string;
@@ -52,7 +52,7 @@ export interface LinkablePerk {
 	details: PerkDetails;
 }
 
-/** The approved, readable ability and trait perks of these families. Members-only perks come
+/** The approved, readable ability, trait and fighting style perks of these families. Members-only perks come
  * back only when the player can see them (they're a member, the owner or an admin). */
 export async function loadLinkablePerks(familyIds: string[]): Promise<LinkablePerk[]> {
 	if (!familyIds.length) return [];
@@ -60,9 +60,9 @@ export async function loadLinkablePerks(familyIds: string[]): Promise<LinkablePe
 		.from('family_perk_board')
 		.select('id, family_id, kind, access, title, description, details')
 		.in('family_id', familyIds)
-		.in('kind', ['locked_power', 'trait'])
+		.in('kind', ['locked_power', 'trait', 'fighting_style'])
 		.eq('unlocked', true)
 		.order('created_at');
 	if (error) throw new Error(error.message);
-	return ((data ?? []) as LinkablePerk[]).filter((p) => (p.kind === 'trait' ? p.details?.trait : p.details?.ability));
+	return ((data ?? []) as LinkablePerk[]).filter((p) => (p.kind === 'trait' ? p.details?.trait : p.kind === 'fighting_style' ? p.title.trim() : p.details?.ability));
 }

@@ -123,7 +123,7 @@ export function ReviewRequest({ r, onDone }: { r: PerkRequest; onDone: () => voi
 								<strong>Members only</strong> · Approving also hides this perk from everyone outside the family.
 							</p>
 						)}
-						<PerkBuilt kind={p.kind} details={p.details} />
+						<PerkBuilt kind={p.kind} details={p.details} title={p.title} />
 						{p.description ? (
 							<div class="fm-prose" dangerouslySetInnerHTML={{ __html: richText(p.description) }} />
 						) : (

@@ -6,7 +6,7 @@ const ICON = { passive: '🛡️', move: '⚔️', ultimate: '💥' } as const;
 const TONE = { passive: 'passive', move: 'standard', ultimate: 'ultimate' } as const;
 
 /** One move as a skill card: its stats, what it does, and its Mastery. */
-export function StyleMoveCard(props: { style: FightingStyle; move: StyleMove; locked?: boolean; actions?: ComponentChildren; children?: ComponentChildren }) {
+export function StyleMoveCard(props: { style: FightingStyle; move: StyleMove; locked?: boolean; noMastery?: boolean; actions?: ComponentChildren; children?: ComponentChildren }) {
 	const { style, move: m } = props;
 	const stats = [
 		['Boost', m.boost],
@@ -22,13 +22,13 @@ export function StyleMoveCard(props: { style: FightingStyle; move: StyleMove; lo
 					<span class="df-technique-icon" aria-hidden="true">{ICON[m.kind]}</span>
 					<span class="df-technique-name">{m.name || <em>Unnamed move</em>}</span>
 					<span class={`df-tag ${m.kind === 'passive' ? 'passive' : m.kind === 'ultimate' ? 'priority' : 'standard'}`}>{kindLabel(style, m)}</span>
-					{hasMastery(m) && <span class="df-tag df-tag-mastery">{mastery(m.uses).label}</span>}
+					{hasMastery(m) && !props.noMastery && <span class="df-tag df-tag-mastery">{mastery(m.uses).label}</span>}
 					{perk && (
 						<span class="df-tag fs-perk" title={m.perk === 'Signature' && m.perkNote ? m.perkNote : perk.effect}>
 							★ {perk.id}
 						</span>
 					)}
-					{props.locked && <span class="df-tag df-tag-locked">Index</span>}
+					{props.locked && <span class="df-tag df-tag-locked">{style.familyLink ? 'Family' : 'Index'}</span>}
 				</div>
 				{props.actions && <div class="df-technique-card-actions">{props.actions}</div>}
 			</div>
@@ -92,22 +92,27 @@ export function UltimateHeader({ style }: { style: FightingStyle }) {
 	);
 }
 
-export function StyleTags({ style }: { style: FightingStyle }) {
+export function StyleTags({ style, family }: { style: FightingStyle; family?: string }) {
 	return (
 		<span class="df-tags fs-tags">
 			<span class="df-tag">{classLabel(style.class)}</span>
-			<span class={`df-tag ${isListed(style) ? 'family' : 'budget'}`}>{isListed(style) ? 'Listed' : 'Custom'}</span>
+			{style.familyLink ? (
+				<span class="df-tag family">🏯 {family ?? 'Family'}</span>
+			) : (
+				<span class={`df-tag ${isListed(style) ? 'family' : 'budget'}`}>{isListed(style) ? 'Listed' : 'Custom'}</span>
+			)}
 			{style.weapon && <span class="df-tag">{WEAPONS[style.weapon].name} weapon</span>}
 		</span>
 	);
 }
 
 /** A whole style, read-only (the character page). */
-export function StyleView({ style }: { style: FightingStyle }) {
+/** `design`: a family's perk, shown without anyone's Mastery. */
+export function StyleView({ style, design }: { style: FightingStyle; design?: boolean }) {
 	const base = style.moves.filter((m) => m.kind !== 'ultimate');
 	const ult = style.moves.filter((m) => m.kind === 'ultimate');
-	const listed = isListed(style);
-	const fightWith = listed ? styleById.get(style.styleId)?.fightWith : '';
+	const listed = isListed(style) || Boolean(style.familyLink);
+	const fightWith = styleById.get(style.styleId)?.fightWith ?? '';
 	return (
 		<div class="fs-style">
 			<div class="fs-style-head">
@@ -131,7 +136,7 @@ export function StyleView({ style }: { style: FightingStyle }) {
 			{base.length === 0 && !style.weapon && <p class="pf-empty">No moves written yet.</p>}
 			<div class="df-techniques-list">
 				{base.map((m, i) => (
-					<StyleMoveCard key={i} style={style} move={m} locked={listed} />
+					<StyleMoveCard key={i} style={style} move={m} locked={listed} noMastery={design} />
 				))}
 				<WeaponPassiveCard weapon={style.weapon} />
 			</div>
@@ -140,7 +145,7 @@ export function StyleView({ style }: { style: FightingStyle }) {
 					<UltimateHeader style={style} />
 					<div class="df-techniques-list">
 						{ult.map((m, i) => (
-							<StyleMoveCard key={i} style={style} move={m} locked={listed} />
+							<StyleMoveCard key={i} style={style} move={m} locked={listed} noMastery={design} />
 						))}
 					</div>
 				</>

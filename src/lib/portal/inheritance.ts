@@ -7,7 +7,7 @@
 import type { BoardPerk, PerkDetails, SystemOption, SystemRules, TraitRules } from '../families/api.ts';
 import { optionKey, type Inheritance, type Sheet, type SystemEntry } from './sheet.ts';
 import { abilitySystem, familyScope, memberKeys, systemById, type Fields } from './systems.ts';
-import { styleNamed } from './fightingStyles.ts';
+import { styleFromFamily } from './fightingStyles.ts';
 
 export type RollStatus = 'pending' | 'won' | 'lost';
 
@@ -151,12 +151,22 @@ export function applyInheritance(
 	const effects = inheritanceEffects(got);
 	for (const [k, v] of Object.entries(effects.stats)) (sheet.stats as unknown as Record<string, string>)[k] = v;
 
-	// Fighting styles the family teaches its members.
-	const styleNames = (list: BoardPerk[]) => new Set(list.filter((p) => p.kind === 'fighting_style').map((p) => p.title.trim()).filter(Boolean));
-	const allStyles = styleNames(perks.filter((p) => p.family_id === inh.familyId));
-	const gotStyles = styleNames(got);
-	sheet.combat.styles = sheet.combat.styles.filter((s) => !allStyles.has(s.name.trim()) || gotStyles.has(s.name.trim()));
-	for (const name of gotStyles) if (!sheet.combat.styles.some((s) => s.name.trim() === name)) sheet.combat.styles.push(styleNamed(name));
+	// Fighting styles the family teaches its members: the family's design, the member's Mastery.
+	const ourStyles = new Set(perks.filter((p) => p.family_id === inh.familyId && p.kind === 'fighting_style').map((p) => p.id));
+	const ourNames = new Set(perks.filter((p) => ourStyles.has(p.id)).map((p) => p.title.trim()));
+	sheet.combat.styles = sheet.combat.styles.filter((s) => {
+		const id = s.familyLink?.perkId;
+		if (id) return !ourStyles.has(id) || has.has(id);
+		// Styles added by name before family styles were linked.
+		return !ourNames.has(s.name.trim()) || got.some((p) => p.kind === 'fighting_style' && p.title.trim() === s.name.trim());
+	});
+	for (const p of got) {
+		if (p.kind !== 'fighting_style' || !p.title.trim()) continue;
+		const at = sheet.combat.styles.findIndex((s) => s.familyLink?.perkId === p.id || (!s.familyLink && s.name.trim() === p.title.trim()));
+		const next = styleFromFamily(p, at >= 0 ? sheet.combat.styles[at] : undefined);
+		if (at < 0) sheet.combat.styles.push(next);
+		else if (!same(sheet.combat.styles[at], next)) sheet.combat.styles[at] = next;
+	}
 
 	// Systems the family requires, with the values every member starts with.
 	for (const p of got) {

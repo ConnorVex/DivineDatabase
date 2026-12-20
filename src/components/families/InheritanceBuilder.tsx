@@ -349,7 +349,7 @@ export function InheritanceBuilder({ b, characterId }: { b: FamilyBundle; charac
 										{isBuilt(p.kind) && (
 											<details class="ih-more">
 												<summary>What it gives</summary>
-												<PerkBuilt kind={p.kind} details={p.details} />
+												<PerkBuilt kind={p.kind} details={p.details} title={p.title} />
 											</details>
 										)}
 									</div>

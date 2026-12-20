@@ -334,7 +334,7 @@ export function FamilyView({ b, player, onChanged }: { b: FamilyBundle; player: 
 									</span>
 								</summary>
 								{p.kind !== 'locked_power' && p.description && <Prose text={p.description} />}
-								<PerkBuilt kind={p.kind} details={p.details} />
+								<PerkBuilt kind={p.kind} details={p.details} title={p.title} />
 								{p.kind === 'locked_power' && p.description && <Prose text={p.description} />}
 								{!p.description && !isBuilt(p.kind ?? 'other') && <p class="pf-empty">No details.</p>}
 							</details>

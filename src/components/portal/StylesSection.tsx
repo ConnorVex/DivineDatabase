@@ -1,6 +1,6 @@
 // The Fighting Styles editor: listed styles come from the Index with their moves locked;
 // custom styles are written out as skills. Moves gain Mastery in evolutions.
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import {
 	emptyMove,
 	fromCatalog,
@@ -12,6 +12,8 @@ import {
 	newCustomStyle,
 	newUltimate,
 	perksFor,
+	sameDesign,
+	styleFromFamily,
 	STYLE_CATALOG,
 	styleById,
 	WEAPON_TYPES,
@@ -20,7 +22,8 @@ import {
 	type MoveKind,
 	type StyleMove,
 } from '../../lib/portal/fightingStyles.ts';
-import type { Sheet } from '../../lib/portal/sheet.ts';
+import { PROOF_LABEL, type Sheet } from '../../lib/portal/sheet.ts';
+import type { LinkablePerk } from '../../lib/portal/families.ts';
 import { NumberField, SelectField, TextArea, TextField } from './fields.tsx';
 import { StyleMoveCard, StyleTags, UltimateHeader, WeaponPassiveCard } from './StyleCards.tsx';
 
@@ -28,14 +31,41 @@ type Update = (fn: (s: Sheet) => void) => void;
 
 const WEAPON_OPTIONS = [{ value: '', label: 'No weapon (hands)' }, ...WEAPON_TYPES.map((w) => ({ value: w, label: `${WEAPONS[w].name} (${WEAPONS[w].passive})` }))];
 
-export function StylesSection(props: { sheet: Sheet; update: Update; readOnly: boolean; isEvolution: boolean }) {
-	const { sheet, update, readOnly } = props;
+export function StylesSection(props: {
+	sheet: Sheet;
+	update: Update;
+	readOnly: boolean;
+	isEvolution: boolean;
+	/** The fighting styles the character's families teach (null while loading). */
+	familyStyles?: LinkablePerk[] | null;
+	familyName?: (id: string) => string;
+}) {
+	const { sheet, update, readOnly, isEvolution, familyStyles } = props;
 	const [pick, setPick] = useState('');
-	const taken = new Set(sheet.combat.styles.map((s) => s.styleId).filter(Boolean));
+	const taken = new Set(sheet.combat.styles.map((s) => s.familyLink?.perkId ?? s.styleId).filter(Boolean));
+	const perkOf = new Map((familyStyles ?? []).map((p) => [p.id, p]));
+
+	// Keep family styles in step with the family's design (the member's Mastery and proof stay).
+	useEffect(() => {
+		if (readOnly || !familyStyles) return;
+		const stale = sheet.combat.styles.some((st) => {
+			const p = st.familyLink && perkOf.get(st.familyLink.perkId);
+			return p && !sameDesign(styleFromFamily(p, st), st);
+		});
+		if (stale)
+			update((x) => {
+				x.combat.styles = x.combat.styles.map((st) => {
+					const p = st.familyLink && perkOf.get(st.familyLink.perkId);
+					return p ? styleFromFamily(p, st) : st;
+				});
+			});
+	}, [familyStyles, sheet.combat.styles, readOnly]);
+
 	const add = () => {
 		if (!pick) return;
+		const fam = pick.startsWith('family:') ? perkOf.get(pick.slice(7)) : undefined;
 		const c = styleById.get(pick);
-		const style = c ? fromCatalog(c) : newCustomStyle(pick === 'custom-flow' ? 'flow' : 'moveset');
+		const style = fam ? styleFromFamily(fam) : c ? fromCatalog(c) : newCustomStyle(pick === 'custom-flow' ? 'flow' : 'moveset');
 		update((x) => void x.combat.styles.push(style));
 		setPick('');
 	};
@@ -43,12 +73,23 @@ export function StylesSection(props: { sheet: Sheet; update: Update; readOnly: b
 		<div class="pf-wide fs-section">
 			<h3 class="pf-subhead">Fighting Styles</h3>
 			<p class="pf-help">
-				Listed styles fill in their moves from the Index and can’t be changed. A custom style is written out as skills and approved with the sheet. Moves gain Mastery like
-				power skills: Practiced at 5 uses, Mastered at 15, then a Mastery Perk.
+				Listed styles fill in their moves from the Index and can’t be changed, and so do styles your family teaches. A custom style is written out as skills and approved
+				with the sheet. Moves gain Mastery like power skills: Practiced at 5 uses, Mastered at 15, then a Mastery Perk.
 			</p>
-			{sheet.combat.styles.map((style, i) => (
-				<StyleEditor key={`${i}-${style.styleId || 'custom'}`} {...props} style={style} index={i} />
-			))}
+			{sheet.combat.styles.map((style, i) => {
+				const perk = style.familyLink && perkOf.get(style.familyLink.perkId);
+				return (
+					<StyleEditor
+						key={`${i}-${style.familyLink?.perkId || style.styleId || 'custom'}`}
+						style={style}
+						readOnly={readOnly}
+						isEvolution={isEvolution}
+						edit={(fn) => update((x) => fn(x.combat.styles[i]))}
+						remove={() => update((x) => void x.combat.styles.splice(i, 1))}
+						family={style.familyLink && { name: props.familyName?.(style.familyLink.familyId) ?? 'Your family', proof: perk ? PROOF_LABEL[perk.access] : null }}
+					/>
+				);
+			})}
 			{!readOnly && (
 				<div class="fs-add">
 					<SelectField
@@ -58,6 +99,12 @@ export function StylesSection(props: { sheet: Sheet; update: Update; readOnly: b
 						placeholder="Pick a style…"
 						showGroups
 						options={[
+							...(familyStyles ?? []).map((p) => ({
+								value: `family:${p.id}`,
+								label: `${p.title}${props.familyName ? ` (${props.familyName(p.family_id)})` : ''}${taken.has(p.id) ? ' (added)' : ''}`,
+								disabled: taken.has(p.id),
+								group: 'Your families’ styles',
+							})),
 							...STYLE_CATALOG.map((c) => ({
 								value: c.id,
 								label: taken.has(c.id) ? `${c.name} (added)` : c.name,
@@ -77,12 +124,26 @@ export function StylesSection(props: { sheet: Sheet; update: Update; readOnly: b
 	);
 }
 
-function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; isEvolution: boolean; style: FightingStyle; index: number }) {
-	const { style, index, update, readOnly, isEvolution } = props;
+/**
+ * One style. On a sheet, listed and family styles are locked and only Mastery is edited; in a family's
+ * perk (mode "family") the family designs the style itself, with no roll proof or Mastery.
+ */
+export function StyleEditor(props: {
+	style: FightingStyle;
+	edit: (fn: (s: FightingStyle) => void) => void;
+	remove?: () => void;
+	readOnly: boolean;
+	isEvolution: boolean;
+	mode?: 'sheet' | 'family';
+	family?: { name: string; proof: string | null };
+}) {
+	const { style, edit, readOnly } = props;
+	const familyMode = props.mode === 'family';
+	const isEvolution = props.isEvolution && !familyMode;
 	const [editing, setEditing] = useState<number | null>(null);
 	const listed = isListed(style);
+	const locked = listed || Boolean(style.familyLink);
 	const cat = listed ? styleById.get(style.styleId) : undefined;
-	const edit = (fn: (s: FightingStyle) => void) => update((x) => fn(x.combat.styles[index]));
 	const setMove = (j: number, patch: Partial<StyleMove>) => edit((s) => void Object.assign(s.moves[j], patch));
 	const removeMove = (j: number) => {
 		setEditing(null);
@@ -96,14 +157,15 @@ function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; i
 	const count = (k: MoveKind) => style.moves.filter((m) => m.kind === k).length;
 	const moveRows = (filter: (m: StyleMove) => boolean) =>
 		style.moves.map((m, j) =>
-			!filter(m) ? null : listed || readOnly || editing !== j ? (
+			!filter(m) ? null : locked || readOnly || editing !== j ? (
 				<StyleMoveCard
 					key={j}
 					style={style}
 					move={m}
-					locked={listed}
+					locked={locked}
+					noMastery={familyMode}
 					actions={
-						!listed &&
+						!locked &&
 						!readOnly && (
 							<>
 								<button type="button" class="df-btn-edit" onClick={() => setEditing(j)}>
@@ -127,24 +189,37 @@ function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; i
 	return (
 		<div class="fs-style fs-edit">
 			<div class="fs-style-head">
-				<h3>{style.name || (style.class === 'flow' ? 'New Flow style' : 'New Moveset style')}</h3>
-				<StyleTags style={style} />
-				{!readOnly && (
-					<button type="button" class="pf-button subtle fs-remove" onClick={() => update((x) => void x.combat.styles.splice(index, 1))}>
+				<h3>{style.name || (familyMode ? 'The family’s style' : style.class === 'flow' ? 'New Flow style' : 'New Moveset style')}</h3>
+				<StyleTags style={style} family={props.family?.name} />
+				{!readOnly && props.remove && (
+					<button type="button" class="pf-button subtle fs-remove" onClick={props.remove}>
 						Remove
 					</button>
 				)}
 			</div>
 
-			{listed ? (
+			{locked ? (
 				<>
-					<p class="fs-about">{style.about}</p>
-					<p class="pf-help">
-						Fights with: {cat?.fightWith}. {style.requirements && <>Requirements: {style.requirements}</>}
-					</p>
+					{style.about && <p class="fs-about">{style.about}</p>}
+					{(cat?.fightWith || style.requirements) && (
+						<p class="pf-help">
+							{cat?.fightWith && <>Fights with: {cat.fightWith}. </>}
+							{style.requirements && <>Requirements: {style.requirements}</>}
+						</p>
+					)}
+					{props.family && <p class="pf-help">Taught by {props.family.name}: the family’s design, kept up to date with its perk.</p>}
 					<div class="pf-grid fs-grid">
-						<TextField label="Roll proof" type="url" value={style.rollProof} disabled={readOnly} placeholder="Link to the roll, or where you were taught" onInput={(v) => edit((s) => void (s.rollProof = v))} />
-						{!cat?.weapon && (
+						{!familyMode && (
+							<TextField
+								label={props.family?.proof ?? 'Roll proof'}
+								type="url"
+								value={style.rollProof}
+								disabled={readOnly}
+								placeholder="Link to the roll, or where you were taught"
+								onInput={(v) => edit((s) => void (s.rollProof = v))}
+							/>
+						)}
+						{!cat?.weapon && !style.familyLink && (
 							<SelectField label="Weapon" value={style.weapon} disabled={readOnly} onChange={(v) => edit((s) => void (s.weapon = v as FightingStyle['weapon']))} options={WEAPON_OPTIONS} />
 						)}
 					</div>
@@ -152,7 +227,7 @@ function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; i
 			) : (
 				<>
 					<div class="pf-grid fs-grid">
-						<TextField label="Style name" required value={style.name} disabled={readOnly} onInput={(v) => edit((s) => void (s.name = v))} />
+						{!familyMode && <TextField label="Style name" required value={style.name} disabled={readOnly} onInput={(v) => edit((s) => void (s.name = v))} />}
 						<SelectField
 							label="Class"
 							value={style.class}
@@ -174,7 +249,9 @@ function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; i
 							]}
 						/>
 						<SelectField label="Weapon" value={style.weapon} disabled={readOnly} onChange={(v) => edit((s) => void (s.weapon = v as FightingStyle['weapon']))} options={WEAPON_OPTIONS} />
-						<TextField label="Roll proof" type="url" value={style.rollProof} disabled={readOnly} placeholder="Link, if it was rolled or taught" onInput={(v) => edit((s) => void (s.rollProof = v))} />
+						{!familyMode && (
+							<TextField label="Roll proof" type="url" value={style.rollProof} disabled={readOnly} placeholder="Link, if it was rolled or taught" onInput={(v) => edit((s) => void (s.rollProof = v))} />
+						)}
 					</div>
 					<TextArea
 						label={style.class === 'flow' ? 'How it works' : 'About the style'}
@@ -204,7 +281,7 @@ function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; i
 						{moveRows((m) => m.kind !== 'ultimate')}
 						<WeaponPassiveCard weapon={style.weapon} />
 					</div>
-					{!listed && !readOnly && (
+					{!locked && !readOnly && (
 						<div class="fs-add-moves">
 							{style.class === 'moveset' ? (
 								<>
@@ -241,13 +318,13 @@ function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; i
 			{style.class === 'moveset' &&
 				(style.ultimate ? (
 					<>
-						{listed || readOnly ? (
+						{locked || readOnly ? (
 							<UltimateHeader style={style} />
 						) : (
 							<UltimateEditor style={style} edit={edit} />
 						)}
 						<div class="df-techniques-list">{moveRows((m) => m.kind === 'ultimate')}</div>
-						{!listed && !readOnly && count('ultimate') < MOVESET_MOVES && (
+						{!locked && !readOnly && count('ultimate') < MOVESET_MOVES && (
 							<button type="button" class="df-btn-add-tech" onClick={() => addMove('ultimate')}>
 								<span class="df-add-icon">＋</span>
 								<span>
@@ -257,7 +334,7 @@ function StyleEditor(props: { sheet: Sheet; update: Update; readOnly: boolean; i
 						)}
 					</>
 				) : (
-					!listed &&
+					!locked &&
 					!readOnly && (
 						<button type="button" class="df-btn-add-tech" onClick={() => edit((s) => void (s.ultimate = newUltimate()))}>
 							<span class="df-add-icon">💥</span>

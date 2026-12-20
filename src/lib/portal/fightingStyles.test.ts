@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkStyle, emptyMove, mastery, newCustomStyle, newUltimate, normalizeStyle, perksFor, STYLE_CATALOG, styleNamed, WEAPONS, type FightingStyle } from './fightingStyles.ts';
+import { checkStyle, emptyMove, familyDesignProblems, mastery, newCustomStyle, newUltimate, normalizeStyle, perksFor, sameDesign, styleFromFamily, STYLE_CATALOG, styleNamed, WEAPONS, type FightingStyle } from './fightingStyles.ts';
 import { checkSheet } from './rules.ts';
 import { normalizeSheet } from './sheet.ts';
 import { sheetChanges } from './diff.ts';
@@ -145,4 +145,43 @@ test('evolution changes name the style and the move', () => {
 	const after = normalizeSheet(structuredClone(before));
 	after.combat.styles[0].moves[1].uses = 4;
 	assert.deepEqual(sheetChanges(before, after), [{ where: 'Combat › Brawler › Fists of Fury › Uses', before: '0', after: '4' }]);
+});
+
+const famPerk = (style: object, extra: object = {}) => ({ id: 'p1', family_id: 'fam', title: 'River Fist', details: { style: { styleClass: '', passive: '', activation: '', ...style } }, ...extra });
+
+test('a family’s own style is copied to members locked, keeping their Mastery', () => {
+	const design = { ...newCustomStyle('moveset', 'ignored'), about: 'Flowing strikes.' };
+	design.moves = design.moves.map((m, i) => ({ ...m, name: `Wave ${i}`, cooldown: '4 turns', effect: 'hits' }));
+	const perk = famPerk({ design });
+	const mine = styleFromFamily(perk);
+	assert.deepEqual([mine.name, mine.class, mine.moves.length, mine.familyLink], ['River Fist', 'moveset', 4, { perkId: 'p1', familyId: 'fam', title: 'River Fist' }]);
+	mine.moves[0].uses = 9;
+	mine.rollProof = 'https://taught';
+	// The family edits a move: the member's copy updates, keeping the uses.
+	design.moves[0].effect = 'hits harder';
+	const next = styleFromFamily(famPerk({ design }), normalizeStyle(JSON.parse(JSON.stringify(mine))));
+	assert.deepEqual([next.moves[0].effect, next.moves[0].uses, next.rollProof], ['hits harder', 9, 'https://taught']);
+	assert.ok(!sameDesign(mine, next));
+	// Members aren't held to the custom style rules (staff approved the family's design), but Mastery still counts.
+	const out = issues({ ...next, moves: next.moves.slice(0, 2) }, { isNew: false });
+	assert.deepEqual(out.map(([l]) => l), ['permission']);
+});
+
+test('a family can teach a listed style, and older style perks still work', () => {
+	assert.equal(styleFromFamily(famPerk({ design: normalizeStyle({ name: 'Judo' }) })).styleId, 'judo');
+	const old = styleFromFamily(famPerk({ styleClass: 'Flow', passive: 'Calm mind', activation: 'Dodge 3 times' }));
+	assert.deepEqual([old.class, old.about, old.moves.map((m) => [m.kind, m.effect])], ['flow', 'How it’s switched on: Dodge 3 times', [['passive', 'Calm mind']]]);
+});
+
+test('family style designs are checked like custom styles', () => {
+	const design = newCustomStyle('moveset', '');
+	assert.ok(familyDesignProblems('River Fist', { design }).some((m) => m.includes('needs a cooldown')));
+	assert.deepEqual(familyDesignProblems('Judo', { design: normalizeStyle({ name: 'Judo' }) }), []);
+	assert.deepEqual(familyDesignProblems('Old', { styleClass: 'Flow', passive: '', activation: '' }), []);
+});
+
+test('the sheet check flags family styles from a family the character left', () => {
+	const sheet = normalizeSheet({ combat: { info: '', styles: [styleFromFamily(famPerk({ styleClass: 'Flow' }))] } });
+	const out = checkSheet(sheet, { kind: 'oc', name: 'K' }).map((i) => i.message);
+	assert.ok(out.includes('River Fist is a family’s fighting style, but this character isn’t in that family. Remove it.'));
 });

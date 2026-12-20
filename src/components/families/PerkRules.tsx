@@ -4,6 +4,10 @@
 // styles, Secret technique trackers (a meter, levels and who's reached them) and Items. Each has a
 // builder for the family editor and a read-only view for the family page and admin review.
 import type { ComponentChildren } from 'preact';
+import { useState } from 'preact/hooks';
+import { familyDesign, fromCatalog, isListed, newCustomStyle, STYLE_CATALOG, styleById } from '../../lib/portal/fightingStyles.ts';
+import { StyleEditor } from '../portal/StylesSection.tsx';
+import { StyleView } from '../portal/StyleCards.tsx';
 import type { OptionAccess, PerkDetails, StyleRules, SystemOption, SystemRules, Tracker, TraitRules } from '../../lib/families/api.ts';
 import { rules } from '../../lib/portal/rules.ts';
 import { systemById, systems, type Field } from '../../lib/portal/systems.ts';
@@ -224,11 +228,80 @@ export function SystemRulesBuilder({ value, onChange }: { value: SystemRules; on
 
 // ───────────────────────────── Fighting style ─────────────────────────────
 
-export function StyleBuilder({ value, onChange }: { value: StyleRules; onChange: (v: StyleRules) => void }) {
-	const set = (patch: Partial<StyleRules>) => onChange({ ...value, ...patch });
+/** The family designs its style like a player does: a listed style it teaches, or its own moves. */
+export function StyleBuilder({ value, onChange, title }: { value: StyleRules; onChange: (v: StyleRules) => void; title: string }) {
+	const [pick, setPick] = useState('');
+	const legacy = Boolean(value.styleClass || value.passive || value.activation);
+	if (value.design) {
+		const design = familyDesign(title, value);
+		return (
+			<fieldset class="sys-group pf-wide pr-group">
+				<legend>Fighting style</legend>
+				<p class="pf-help">
+					{isListed(design)
+						? 'Members get this style from the Index, moves and all.'
+						: 'Members get this style locked, exactly as you design it. They track their own Mastery. The style is checked like a custom style: a Moveset has 4 moves with cooldowns; a Flow style needs requirements and an explanation.'}
+				</p>
+				<StyleEditor
+					style={design}
+					readOnly={false}
+					isEvolution={false}
+					mode="family"
+					edit={(fn) => {
+						const next = structuredClone(design);
+						fn(next);
+						onChange({ ...value, design: next });
+					}}
+				/>
+				<button type="button" class="pf-button subtle" onClick={() => onChange({ ...value, design: undefined })}>
+					Start the style over
+				</button>
+			</fieldset>
+		);
+	}
+	const start = () => {
+		const c = styleById.get(pick);
+		if (!pick) return;
+		const design = c ? fromCatalog(c) : newCustomStyle(pick === 'flow' ? 'flow' : 'moveset', title);
+		// An older perk's passive and activation carry over into the new design.
+		if (!c && legacy) {
+			const old = familyDesign(title, { ...value, design: undefined });
+			design.about = old.about;
+			design.moves = [...old.moves, ...design.moves.filter((m) => m.kind !== 'passive')];
+		}
+		onChange({ ...value, design });
+	};
 	return (
 		<fieldset class="sys-group pf-wide pr-group">
 			<legend>Fighting style</legend>
+			{legacy && <p class="pf-help">This style was made before styles had moves. Members still get it as written below; build it out to give them real skills.</p>}
+			<div class="fs-add">
+				<SelectField
+					label="What does the family teach?"
+					value={pick}
+					onChange={setPick}
+					placeholder="Pick one…"
+					showGroups
+					options={[
+						{ value: 'moveset', label: 'Our own Moveset style', group: 'The family’s own' },
+						{ value: 'flow', label: 'Our own Flow style', group: 'The family’s own' },
+						...STYLE_CATALOG.map((c) => ({ value: c.id, label: c.name, group: c.class === 'moveset' ? 'Moveset styles (Index)' : 'Flow styles (Index)' })),
+					]}
+				/>
+				<button type="button" class="pf-button" disabled={!pick} onClick={start}>
+					{legacy ? 'Build it out' : 'Start the style'}
+				</button>
+			</div>
+			{legacy && <OldStyleBuilder value={value} onChange={onChange} />}
+		</fieldset>
+	);
+}
+
+/** The older fields: a class, a passive and how it's switched on. */
+function OldStyleBuilder({ value, onChange }: { value: StyleRules; onChange: (v: StyleRules) => void }) {
+	const set = (patch: Partial<StyleRules>) => onChange({ ...value, ...patch });
+	return (
+		<>
 			<div class="pf-grid">
 				<TextField label="Style class" list="pr-style-classes" value={value.styleClass} placeholder="e.g. Flow" onInput={(styleClass) => set({ styleClass })} />
 				<datalist id="pr-style-classes">
@@ -239,7 +312,7 @@ export function StyleBuilder({ value, onChange }: { value: StyleRules; onChange:
 				<TextArea label="Passive" rows={2} value={value.passive} placeholder="What it always does" onInput={(passive) => set({ passive })} />
 				<TextArea label="How it’s switched on" rows={3} value={value.activation} placeholder="e.g. Dodge 3 times and strike 3 times, then it’s active for 4 turns" onInput={(activation) => set({ activation })} />
 			</div>
-		</fieldset>
+		</>
 	);
 }
 
@@ -362,8 +435,9 @@ export function ruleProblems(details: PerkDetails, name: string): string[] {
 const potentialLabel = (id: string) => rules.potentials.find((p) => p.id === id)?.label ?? id;
 
 /** What a perk's rules say, for the family page and the admin review. Nothing when it has none. */
-export function PerkRulesView({ details }: { details: PerkDetails | undefined }) {
+export function PerkRulesView({ details, title = '' }: { details: PerkDetails | undefined; title?: string }) {
 	if (!details) return null;
+	if (details.style?.design) return <StyleView style={familyDesign(title, details.style)} design />;
 	const tr = details.traitRules;
 	const sr = details.systemRules;
 	const st = details.style;

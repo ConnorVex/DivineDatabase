@@ -1,4 +1,5 @@
 // Database calls for the Family System. Row-level security (supabase/migrations/…_families.sql)
+import type { FightingStyle } from '../portal/fightingStyles.ts';
 // decides what each visitor may read or change; these helpers just shape the rows.
 import type { Skill } from '../portal/sheet.ts';
 import type { Fields } from '../portal/systems.ts';
@@ -199,6 +200,8 @@ export interface StyleRules {
 	passive: string;
 	/** How it's switched on in a fight. */
 	activation: string;
+	/** The full style, built like a player's: a listed style it teaches, or the family's own moves. */
+	design?: FightingStyle;
 }
 
 export interface Tracker {
