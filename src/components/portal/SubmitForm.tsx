@@ -42,6 +42,7 @@ import { loadCharacterInheritanceRolls, loadInheritanceFamily, type InheritanceF
 import { applyInheritance, inheritanceEffects, inheritedPerks, type InheritanceRoll } from '../../lib/portal/inheritance.ts';
 import { Section, SelectField, TextArea, TextField } from './fields.tsx';
 import { StatsSection } from './StatsSection.tsx';
+import { StylesSection } from './StylesSection.tsx';
 import { defaults, SystemsSection } from './SystemsSection.tsx';
 import type { Roller } from './RollPanel.tsx';
 import { grantsWithPowers, type MyPowerGrant } from '../../lib/portal/powers.ts';
@@ -59,7 +60,6 @@ const STATUS_TEXT: Record<string, { label: string; text: string }> = {
 };
 
 const RACES = ['Human', 'Ghoul', 'Devil', 'Fiend', 'Hybrid', 'Conduit', 'Vampire', 'Cyborg'];
-const STYLES = ['Brawler', 'Drunken Fist', 'Gunslinger', 'Hamon Bubble', "Speed O' Sound"];
 // The form's steps, in order. Canon tryouts skip the sheet steps.
 const STEPS: { id: string; label: string; ocOnly?: boolean }[] = [
 	{ id: 'basics', label: 'Basics' },
@@ -880,36 +880,7 @@ export default function SubmitForm() {
 										onInput={(v) => updateSheet((x) => void (x.combat.info = v))}
 										help="Physical expertise and how they fight."
 									/>
-									<div class="pf-wide pf-list">
-										<h3 class="pf-subhead">Fighting Styles</h3>
-										{s.combat.styles.map((style, i) => (
-											<div class="pf-list-row" key={i}>
-												<TextField
-													label="Style"
-													required
-													list="pf-styles"
-													value={style.name}
-													disabled={readOnly}
-													onInput={(v) => updateSheet((x) => void (x.combat.styles[i].name = v))}
-												/>
-												{!readOnly && (
-													<button type="button" class="pf-button subtle" onClick={() => updateSheet((x) => void x.combat.styles.splice(i, 1))}>
-														Remove
-													</button>
-												)}
-											</div>
-										))}
-										<datalist id="pf-styles">
-											{STYLES.map((n) => (
-												<option key={n} value={n} />
-											))}
-										</datalist>
-										{!readOnly && (
-											<button type="button" class="pf-button" onClick={() => updateSheet((x) => void x.combat.styles.push({ name: '', rollProof: '' }))}>
-												+ Add fighting style
-											</button>
-										)}
-									</div>
+									<StylesSection sheet={s} update={updateSheet} readOnly={readOnly} isEvolution={isEvolution} />
 								</Section>
 							</div>
 							<div class="pf-step" hidden={current !== 'systems'}>

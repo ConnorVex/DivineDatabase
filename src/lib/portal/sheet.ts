@@ -7,6 +7,7 @@ import { jojoFromPath } from './jojo.ts';
 import type { PerkAccess } from '../families/api.ts';
 import type { CustomTree } from './customTree.ts';
 import type { SkillScaling } from './skillScaling.ts';
+import { normalizeStyle, type FightingStyle } from './fightingStyles.ts';
 import { barriersFromOld, ocularFromOld, familyScope, memberKeys, systemById, type Fields } from './systems.ts';
 
 export type SkillType = 'passive' | 'standard' | 'ultimate';
@@ -139,7 +140,7 @@ export interface Sheet {
 	traits: PickedTrait[];
 	/** Combinations whose reveal animation has already played. */
 	seenCombos: string[];
-	combat: { info: string; styles: { name: string; rollProof: string }[] };
+	combat: { info: string; styles: FightingStyle[] };
 	systems: SystemEntry[];
 	/** key of the SystemEntry that is the priority system. */
 	prioritySystem: string;
@@ -220,7 +221,7 @@ export function normalizeSheet(raw: unknown): Sheet {
 		lore: { ...base.lore, ...s.lore },
 		stats: { ...base.stats, ...s.stats },
 		potential: { ...base.potential, ...s.potential },
-		combat: { ...base.combat, ...s.combat, styles: s.combat?.styles ?? [] },
+		combat: { ...base.combat, ...s.combat, styles: Array.isArray(s.combat?.styles) ? s.combat.styles.map(normalizeStyle) : [] },
 		canon: { ...base.canon, ...s.canon },
 		traits: Array.isArray(s.traits) ? s.traits : [],
 		seenCombos: Array.isArray(s.seenCombos) ? s.seenCombos : [],

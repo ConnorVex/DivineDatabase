@@ -12735,3 +12735,147 @@ details.pf-live .wk-infobox-img {
 :root[data-theme='light'] .dn-done {
 	color: #18794e;
 }
+
+/* ── Fighting Styles as skills ── */
+.fs-section {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+}
+.fs-style {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	min-width: 0;
+}
+.fs-style > *,
+.fs-ultimate-head > *,
+.fs-ultimate-edit > *,
+.fs-section > * {
+	margin-top: 0;
+}
+.fs-style + .fs-style {
+	margin-top: 0.75rem;
+}
+.fs-edit {
+	padding: 1rem;
+	border: 1px solid var(--pf-line);
+	border-radius: var(--pf-radius);
+	background: color-mix(in srgb, var(--pf-panel) 55%, transparent);
+}
+.fs-style-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+}
+.fs-style-head h3 {
+	margin: 0;
+	font-size: 1.1rem;
+}
+.fs-style-head .fs-remove {
+	margin-left: auto;
+}
+.fs-about {
+	margin: 0;
+	color: var(--pf-muted, inherit);
+}
+.fs-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+	gap: 0.75rem;
+}
+.fs-subhead {
+	margin: 0.25rem 0 0;
+	font-size: 0.95rem;
+}
+.fs-stats {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.25rem;
+	margin: 0;
+	font-size: 0.82rem;
+	overflow-wrap: anywhere;
+}
+.fs-stats b {
+	color: var(--pf-muted, inherit);
+	font-weight: 600;
+	margin-right: 0.2rem;
+}
+.df-tag.fs-perk {
+	border-color: #a855f7;
+	background: color-mix(in srgb, #a855f7 18%, transparent);
+	color: #c084fc;
+}
+.fs-move .df-technique-identity {
+	min-width: 0;
+}
+.fs-move .df-technique-name {
+	overflow-wrap: anywhere;
+}
+.fs-ultimate-head,
+.fs-ultimate-edit {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	padding: 0.75rem 0.9rem;
+	border: 1px solid color-mix(in srgb, #a855f7 45%, transparent);
+	border-radius: 0.55rem;
+	background: color-mix(in srgb, #a855f7 8%, transparent);
+}
+.fs-ultimate-head h4,
+.fs-ultimate-edit h4 {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin: 0;
+	font-size: 1rem;
+}
+.fs-ultimate-head p {
+	margin: 0;
+}
+.fs-ultimate-title {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.5rem;
+}
+.fs-ult-passives {
+	margin: 0;
+	padding-left: 1.1rem;
+}
+.fs-passive-row {
+	flex-wrap: wrap;
+}
+.fs-add-moves > *,
+.fs-mastery > * {
+	margin: 0;
+}
+.fs-mastery > .pf-field:nth-child(3) {
+	grid-column: 1 / -1;
+}
+.fs-add-moves {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+	gap: 0.6rem;
+}
+.fs-mastery {
+	display: grid;
+	grid-template-columns: minmax(6rem, 9rem) minmax(0, 1fr);
+	gap: 0.5rem 0.75rem;
+	align-items: end;
+	padding-top: 0.5rem;
+	border-top: 1px dashed var(--pf-line);
+}
+.fs-add {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.75rem;
+}
+.fs-add > .pf-field {
+	flex: 1 1 16rem;
+	margin: 0;
+}

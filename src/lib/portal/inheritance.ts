@@ -7,6 +7,7 @@
 import type { BoardPerk, PerkDetails, SystemOption, SystemRules, TraitRules } from '../families/api.ts';
 import { optionKey, type Inheritance, type Sheet, type SystemEntry } from './sheet.ts';
 import { abilitySystem, familyScope, memberKeys, systemById, type Fields } from './systems.ts';
+import { styleNamed } from './fightingStyles.ts';
 
 export type RollStatus = 'pending' | 'won' | 'lost';
 
@@ -155,7 +156,7 @@ export function applyInheritance(
 	const allStyles = styleNames(perks.filter((p) => p.family_id === inh.familyId));
 	const gotStyles = styleNames(got);
 	sheet.combat.styles = sheet.combat.styles.filter((s) => !allStyles.has(s.name.trim()) || gotStyles.has(s.name.trim()));
-	for (const name of gotStyles) if (!sheet.combat.styles.some((s) => s.name.trim() === name)) sheet.combat.styles.push({ name, rollProof: '' });
+	for (const name of gotStyles) if (!sheet.combat.styles.some((s) => s.name.trim() === name)) sheet.combat.styles.push(styleNamed(name));
 
 	// Systems the family requires, with the values every member starts with.
 	for (const p of got) {

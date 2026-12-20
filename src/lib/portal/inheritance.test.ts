@@ -76,7 +76,7 @@ test('applying writes traits, styles and stats, and takes off what is no longer 
 		['Iron Lungs', guaranteedTrait.id],
 		['Second Heart', pickTrait.id],
 	]);
-	assert.deepEqual(s.combat.styles, [{ name: 'River Fist', rollProof: '' }]);
+	assert.deepEqual(s.combat.styles.map((x) => [x.name, x.styleId, x.moves.length]), [['River Fist', '', 0]]);
 	assert.equal(s.stats.strength, '10F');
 	assert.equal(s.stats.intelligence, 'Genius');
 	assert.equal(s.potential.grade, 'high');

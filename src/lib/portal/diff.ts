@@ -50,6 +50,15 @@ function label(path: string, sheet: Sheet, old: Sheet): string {
 			out.push((sheet.traits[Number(p)] ?? old.traits[Number(p)])?.name ?? `#${Number(p) + 1}`);
 			continue;
 		}
+		if (prev === 'styles' && parts[i - 2] === 'combat' && /^\d+$/.test(p)) {
+			out[out.length - 1] = (sheet.combat.styles[Number(p)] ?? old.combat.styles[Number(p)])?.name || `Fighting style #${Number(p) + 1}`;
+			continue;
+		}
+		if (prev === 'moves' && parts[i - 3] === 'styles' && /^\d+$/.test(p)) {
+			const at = (s: Sheet) => s.combat.styles[Number(parts[i - 2])]?.moves[Number(p)];
+			out[out.length - 1] = (at(sheet) ?? at(old))?.name || `Move #${Number(p) + 1}`;
+			continue;
+		}
 		if (/^\d+$/.test(p)) {
 			out.push(`#${Number(p) + 1}`);
 			continue;

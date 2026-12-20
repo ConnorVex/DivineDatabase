@@ -16,6 +16,7 @@ import { DEVIL_CLASSES, FEAR_KEYS, TANK_MAX } from './devils.ts';
 import { AFFINITY_TRAIT } from './ghouls.ts';
 import { CONDUIT_FIELDS, ITEMS, PUPPET_TARGETS, puppetsOf } from './conduits.ts';
 import { canonQuirk } from './canonQuirks.ts';
+import { checkStyle } from './fightingStyles.ts';
 import { canonIgnition } from './canonIgnitions.ts';
 import { canonStandFields } from './canonStands.ts';
 import { canonConduitFields } from './canonConduits.ts';
@@ -364,8 +365,13 @@ export function checkSheet(sheet: Sheet, given: CheckContext): Issue[] {
 	}
 
 	// ── Combat ──
+	const styleNames = new Set<string>();
 	for (const style of sheet.combat.styles) {
-		if (blank(style.name)) add('error', 'Combat', 'A Fighting Style is missing its name.');
+		const before = ctx.approvedSheet?.combat.styles.find((b) => (b.styleId && b.styleId === style.styleId) || b.name.trim().toLowerCase() === style.name.trim().toLowerCase());
+		checkStyle(style, (level, message) => add(level, 'Combat', message), { before, isNew: !ctx.isEvolution, progressed: ctx.progressed });
+		const n = style.name.trim().toLowerCase();
+		if (n && styleNames.has(n)) add('error', 'Combat', `“${style.name.trim()}” is listed twice.`);
+		styleNames.add(n);
 	}
 
 	// ── Systems ──

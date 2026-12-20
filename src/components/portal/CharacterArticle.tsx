@@ -22,6 +22,7 @@ import { MafoSummary } from './MafoSheet.tsx';
 import { EvolutionMeter } from './PowerEvolution.tsx';
 import { PinBoxes } from './PinnedNotes.tsx';
 import type { PinnedNote } from '../../lib/portal/pins.ts';
+import { StyleView } from './StyleCards.tsx';
 
 const traitByName = new Map(traits.map((t) => [t.name, t]));
 const STATS = [
@@ -627,15 +628,9 @@ export function CharacterArticle(props: ArticleProps) {
 						<Section title="Combat" pin={<PinButton onPin={pinTo('combat')} what="Combat" />}>
 							{boxes('combat')}
 							<Prose value={s.combat.info} />
-							{s.combat.styles.length > 0 && (
-								<table class="wk-table wide">
-									<tbody>
-										{s.combat.styles.map((st, i) => (
-											<Row key={i} label="Fighting style" value={st.name} />
-										))}
-									</tbody>
-								</table>
-							)}
+							{s.combat.styles.map((st, i) => (
+								<StyleView key={i} style={st} />
+							))}
 						</Section>
 
 						{s.systems.length > 0 && (

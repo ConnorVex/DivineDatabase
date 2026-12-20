@@ -1,0 +1,672 @@
+{
+	"styles": [
+		{
+			"id": "brawler",
+			"name": "Brawler",
+			"class": "moveset",
+			"summary": "For the physically gifted: dish out heavy damage while tanking large amounts of it.",
+			"fightWith": "Hands",
+			"requirements": "Strength, Speed, Defense and Stamina all at Tier 4.",
+			"ultimate": {
+				"name": "Tank",
+				"gain": "Fill the Ultimate Gauge (0/100) with UGP from base moves",
+				"lasts": "10 turns",
+				"note": "",
+				"passives": [
+					{
+						"name": "Constant Adrenaline Rush",
+						"effect": "+12 Sub-Tiers to Strength, Speed and Defense for the whole Ultimate, with no recoil afterwards."
+					},
+					{
+						"name": "Tough Skin",
+						"effect": "Attacks against you have their Power divided by 10."
+					}
+				]
+			},
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Adrenaline Rush",
+					"effect": "After an injury of NL-3 or higher: +6 Sub-Tiers to Strength, Speed and Defense for 4 turns. When it wears off, all 3 drop 10 Sub-Tiers for 5 turns.",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Fists of Fury",
+					"boost": "+10 Power",
+					"cooldown": "6 turns",
+					"effect": "A barrage of punches",
+					"gauge": "5 UGP",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Vice Grip",
+					"boost": "+12 Power",
+					"cooldown": "7 turns",
+					"effect": "Grab their head and slam them around like a ragdoll",
+					"gauge": "10 UGP",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Charge Tackle",
+					"boost": "+10 Power, +5 Speed",
+					"cooldown": "10 turns",
+					"effect": "Dash in and smash into them",
+					"gauge": "15 UGP",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Rock Throw",
+					"boost": "Projectile: Power +7 · Speed: your Speed level +6",
+					"cooldown": "7 turns",
+					"effect": "Rip up a chunk of ground and throw it. The only ranged move",
+					"gauge": "8 UGP",
+					"cost": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Fists of Rage",
+					"boost": "+25 Power",
+					"cooldown": "5 turns",
+					"effect": "Upgraded Fists of Fury",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Tank Slam",
+					"boost": "+35 Power",
+					"cooldown": "Single use",
+					"effect": "Grab them by the leg and slam them like a ragdoll (think Hulk and Loki). Can incapacitate",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Jaw Breaker",
+					"boost": "+23 Power",
+					"cooldown": "5 turns",
+					"effect": "Uppercut. Roll 1d10: 5+ breaks the jaw and stuns, confirming 1 move",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Building Throw",
+					"boost": "Projectile: Power +20 · Speed: your Speed level +16",
+					"cooldown": "Single use",
+					"effect": "Upgraded Rock Throw. A much bigger projectile",
+					"cost": "",
+					"gauge": ""
+				}
+			],
+			"weapon": ""
+		},
+		{
+			"id": "speed-o-sound",
+			"name": "Speed O' Sound",
+			"class": "moveset",
+			"summary": "Quick movements with a bladed weapon. Unlike the brutish Brawler, Speed O' Sound is for people who can really move.",
+			"fightWith": "Sharp weapon",
+			"requirements": "Speed: 12F · Height: 5'9\" · Weapon: Katana",
+			"ultimate": {
+				"name": "Sonic Boom",
+				"intro": "The perfected state of the style: you embrace the speed, the sound, the world.",
+				"gain": "Land the base moves as listed during the fight",
+				"lasts": "16 turns",
+				"note": "",
+				"passives": [
+					{
+						"name": "The True Essence of Speed",
+						"effect": "+8 Sub-Tiers to Speed. Recoil doesn't affect you in the Ultimate."
+					},
+					{
+						"name": "Chain Master",
+						"effect": "No Chaining cooldown: chain any number of moves in one post, as long as they're off cooldown."
+					}
+				]
+			},
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Chaining",
+					"effect": "Use 2 attacks in one turn. 3-turn cooldown after use.",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Quick Slice",
+					"boost": "+5 Speed Sub-Tiers · Power +6 per slice",
+					"cooldown": "3 turns, +5 per extra slice",
+					"effect": "Draw and unleash one slash, or a flurry",
+					"gauge": "3 successful hits",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Circle of Encompassing Slashes",
+					"boost": "+7 Speed Sub-Tiers",
+					"cooldown": "7 turns",
+					"effect": "Vanish and strike from all sides. Roll 1d10 for the number of slashes. They must dodge you to avoid it",
+					"gauge": "2 successful hits",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "One Way",
+					"boost": "+10 Speed Sub-Tiers",
+					"cooldown": "5 turns",
+					"effect": "Leap off a surface and spin around them like a top, then strike after 1 turn. Great in a pinch",
+					"gauge": "Chain into Quick Slice once and into COES once",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Afterimage Slice",
+					"boost": "Counter",
+					"cooldown": "7 turns",
+					"effect": "Hold a stance for 2 turns. If they attack, they hit an afterimage and you get 1 free Auto-Hit from behind",
+					"gauge": "1 successful counter",
+					"cost": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Two Way Bladed Revenge",
+					"boost": "+14 Power",
+					"cooldown": "8 turns",
+					"effect": "Slice their chest, zip back and slice their back. The mirage hits them 3 times before knocking them away",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "X-Acto Knife, Fluctuation",
+					"boost": "+12 Speed Sub-Tiers · +22 Power",
+					"cooldown": "Single use",
+					"effect": "Only chained from Sonar Strike. The vibrating blade cuts through higher Defense. Roll 1d20: 10+ breaks your katana and ends the Ultimate",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Sonar Strike",
+					"boost": "+14 Speed Sub-Tiers · Power 15 + 5 per 4 Sub-Tiers above your base Speed",
+					"cooldown": "4 turns",
+					"effect": "Break the sound barrier and stop dead. The sonic boom stuns them: 1 free Auto-Hit",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "You're So Slow, You Can't Even See Me",
+					"boost": "Counter",
+					"cooldown": "7 turns",
+					"effect": "Afterimages encircle your opponent. You both roll 1d20:\nTie, or you win by 1 · Reroll\nOpponent wins · They find you: you're knocked out of the counter and stunned 1 turn, and they can counter\nYou win by 2 – 3 · 1 hit of +4 Power\nYou win by 4 – 5 · 2 hits of +8 Power\nYou win by 6 · 3 hits of +12 Power\nYou win by 7 · 4 hits of +16 Power\nYou win by 8+ · 5 hits of +20 Power\nYou roll a natural 20 · Every mirage hits: Instant K.O.",
+					"cost": "",
+					"gauge": ""
+				}
+			],
+			"weapon": "sharp",
+			"aliases": [
+				"Speed of Sound",
+				"Speed O Sound"
+			]
+		},
+		{
+			"id": "hamon-bubble",
+			"name": "Hamon Style: Bubble",
+			"class": "moveset",
+			"summary": "Infuse soap bubbles with Hamon to attack, defend and blind. HP = Hamon Points.",
+			"fightWith": "Bubbles",
+			"requirements": "Hamon, and a way to create bubbles you can infuse with Hamon",
+			"ultimate": null,
+			"moves": [
+				{
+					"kind": "move",
+					"name": "Hamon Bubble Barrage",
+					"cost": "25 HP per bubble",
+					"boost": "Speed 10C · Power 18, +5 per extra 10 HP",
+					"effect": "A barrage of bubbles. More bubbles, more damage",
+					"cooldown": "3 turns",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Bubble Barrier",
+					"cost": "15 HP + 10 HP per 5 Defense Sub-Tiers, per turn",
+					"boost": "Base Defense 5F",
+					"effect": "A Hamon-infused barrier that withstands attacks",
+					"cooldown": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Bubble Cutter",
+					"cost": "10 HP + 10 HP per extra bubble",
+					"boost": "7 bubbles · Speed 10A · Power 25 per bubble, +5 per 10 HP added",
+					"effect": "Razor-sharp, durable bubbles. Each one counts as a Sharp and Ranged weapon, so use those rolls for each bubble",
+					"cooldown": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Bubble Cutter Gliding",
+					"cost": "15 HP",
+					"boost": "3 bubbles · Power 35 per bubble, +5 per 20 HP added",
+					"effect": "Fewer, stronger bubbles you steer yourself: their Speed is your Speed",
+					"cooldown": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Bubble Lenses",
+					"cost": "10 HP + 10 HP per extra bubble",
+					"boost": "5 bubbles · Power 15, +7 per bubble added · Speed of light",
+					"effect": "Stationary bubbles focus sunlight and Hamon into beams. They burn, and can sever limbs if Defense is too low",
+					"cooldown": "",
+					"gauge": ""
+				}
+			],
+			"weapon": "",
+			"aliases": [
+				"Hamon Bubble",
+				"Hamon: Bubble",
+				"Bubble"
+			]
+		},
+		{
+			"id": "drunken-fist",
+			"name": "Drunken Fist",
+			"class": "moveset",
+			"summary": "Zui Quan. Stumble, sway and lurch like you've had one too many, and strike from angles nobody can read. Every fall is a feint.",
+			"fightWith": "Hands",
+			"requirements": "Speed at Tier 4 and Stamina at Tier 5.",
+			"ultimate": {
+				"name": "Eight Immortals",
+				"gain": "Fill the Ultimate Gauge (0/100) with UGP from base moves",
+				"lasts": "8 turns",
+				"note": "When it ends, the hangover hits: −6 Sub-Tiers of Speed for 4 turns.",
+				"passives": [
+					{
+						"name": "Blackout Drunk",
+						"effect": "Sway now triggers on 3 – 6 and has no cooldown."
+					},
+					{
+						"name": "Iron Liver",
+						"effect": "You can't be stunned while the Ultimate lasts."
+					}
+				]
+			},
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Sway",
+					"effect": "When a physical attack comes at you, roll 1d6. On 5 – 6 you stumble out of the way and it misses. 3-turn cooldown after a successful Sway.",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Staggering Fist",
+					"boost": "+8 Power",
+					"cooldown": "5 turns",
+					"effect": "A wobbly punch from an impossible angle",
+					"gauge": "6 UGP",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Gourd Sweep",
+					"boost": "+10 Power",
+					"cooldown": "7 turns",
+					"effect": "Swing low with a gourd or bottle. Roll 1d10: 6+ knocks them down for 1 turn",
+					"gauge": "10 UGP",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Tipsy Lean",
+					"boost": "Counter",
+					"cooldown": "6 turns",
+					"effect": "Fall backwards under their attack, then spring up with a +12 Power headbutt",
+					"gauge": "15 UGP (successful counters only)",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Bottle Spray",
+					"boost": "Debuff",
+					"cooldown": "8 turns",
+					"effect": "Spray a mouthful in their eyes: −4 Sub-Tiers of Speed for 2 turns",
+					"gauge": "8 UGP",
+					"cost": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Lü Dongbin's Fist",
+					"boost": "+20 Power",
+					"cooldown": "5 turns",
+					"effect": "A flowing combo that ends in a sword-hand strike",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Iron Crutch Sweep",
+					"boost": "+24 Power",
+					"cooldown": "Single use",
+					"effect": "A spinning low kick that always knocks them down for 1 turn",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Lan Caihe's Flute",
+					"boost": "Counter",
+					"cooldown": "6 turns",
+					"effect": "Weave through any physical attack and deflect it, plus 1 free Auto-Hit",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Eight Immortals Cross the Sea",
+					"boost": "+30 Power",
+					"cooldown": "Single use",
+					"effect": "All eight forms in one barrage. Roll 1d8: on an 8, it's an Instant K.O.",
+					"cost": "",
+					"gauge": ""
+				}
+			],
+			"weapon": "",
+			"aliases": [
+				"Zui Quan",
+				"Drunken Boxing"
+			]
+		},
+		{
+			"id": "gunslinger",
+			"name": "Gunslinger",
+			"class": "moveset",
+			"summary": "Old West showmanship: quick draws, trick shots and bullets that come from places they shouldn't.",
+			"fightWith": "Ranged weapon",
+			"requirements": "Speed at Tier 4 · Weapon: one or two revolvers",
+			"ultimate": {
+				"name": "Dead Eye",
+				"gain": "Land the base moves as listed during the fight",
+				"lasts": "6 turns",
+				"note": "",
+				"passives": [
+					{
+						"name": "Time Slows",
+						"effect": "+8 Sub-Tiers to Speed for reacting and aiming."
+					},
+					{
+						"name": "Bottomless Cylinder",
+						"effect": "No reloading while the Ultimate lasts."
+					}
+				]
+			},
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Fan the Hammer",
+					"effect": "Fire up to 3 regular shots in one turn. Each revolver holds 6 rounds, and reloading takes 1 turn.",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Quick Draw",
+					"boost": "Counter",
+					"cooldown": "6 turns",
+					"effect": "With your gun holstered, if they attack, you both roll 1d20. Win and you shoot first: their attack is cancelled and you hit for +8 Power",
+					"gauge": "1 successful counter",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Trick Shot",
+					"boost": "+10 Power",
+					"cooldown": "5 turns",
+					"effect": "Bounce a shot off the surroundings to hit them behind cover",
+					"gauge": "2 successful hits",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Kneecapper",
+					"boost": "+6 Power",
+					"cooldown": "7 turns",
+					"effect": "A leg shot: −6 Sub-Tiers of Speed for 3 turns",
+					"gauge": "1 successful hit",
+					"cost": ""
+				},
+				{
+					"kind": "move",
+					"name": "Bullet Storm",
+					"boost": "+3 Power per shot",
+					"cooldown": "8 turns",
+					"effect": "Empty your cylinders. Roll 1d12 for how many shots land",
+					"gauge": "6 shots landed in total",
+					"cost": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Mark & Execute",
+					"boost": "+12 Power per shot",
+					"cooldown": "Single use",
+					"effect": "Mark up to 6 spots on your opponent, then fire them all at once. Every shot is an Auto-Hit",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Ricochet Symphony",
+					"boost": "+10 Power",
+					"cooldown": "5 turns",
+					"effect": "Your next volley gets a guaranteed Critical Ricochet: every projectile comes back",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "Heartbreaker",
+					"boost": "+30 Power",
+					"cooldown": "Single use",
+					"effect": "One perfect shot. Roll 1d20: 15+ is an Instant K.O. (not against someone a Phase above you)",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "ultimate",
+					"name": "High Noon",
+					"boost": "Counter",
+					"cooldown": "6 turns",
+					"effect": "Any attack they make this turn is shot out of the air, plus 1 free Auto-Hit",
+					"cost": "",
+					"gauge": ""
+				}
+			],
+			"weapon": "ranged"
+		},
+		{
+			"id": "tai-chi",
+			"name": "Tai Chi",
+			"class": "flow",
+			"weapon": "",
+			"fightWith": "Hands",
+			"requirements": "",
+			"summary": "Non-aggressive tactics. Its true power is restraint: you know exactly where to strike, with just the right amount of force.",
+			"ultimate": null,
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Flow State",
+					"effect": "Read your opponent's physical flow by dodging their attacks 3 times. After that, they need +3 extra Speed to Auto-Hit you. An opponent a Phase above you in the S.T.S can still Auto-Hit you.",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Pressure Strike",
+					"effect": "In the Flow State, roll 1d100. A hit debuffs your opponent:\n1 – 50 · Nothing\n51 – 60 · Arm Pressure Point: Strength −¼\n61 – 70 · Double Arm Pressure Point: Strength −½\n71 – 80 · Leg Pressure Point: Speed −¼\n81 – 90 · Double Leg Pressure Point: Speed −½\n91 – 99 · Full Body Strike: Paralysis for 2 turns\n100 · Solar Plexus Strike: Instant K.O.\nTwo single Pressure Point hits on the same stat stack to half. Rolling Nothing 3 times puts Pressure Strike on a 6-turn cooldown.",
+					"boost": "",
+					"cooldown": "Every 6 turns",
+					"cost": "",
+					"gauge": ""
+				}
+			]
+		},
+		{
+			"id": "judo",
+			"name": "Judo",
+			"class": "flow",
+			"weapon": "",
+			"fightWith": "Hands",
+			"requirements": "Your opponent's Speed must be 4 to 8 Sub-Tiers above yours. Any higher or lower and Judo is unfit for the fight. Against an opponent in a different Phase of the S.T.S, Judo is useless.",
+			"summary": "Use your opponent's own speed against them. Judo shines against opponents faster than you.",
+			"ultimate": null,
+			"moves": [
+				{
+					"kind": "move",
+					"name": "Stance",
+					"effect": "Take a stance. Your opponent must move in and strike you physically, then roll 1d10:\n1 – 4 · Failure: 5-turn cooldown\n5 – 9 · Success: avoid the Auto-Hit with a counter, plus 1 free Non-Lethal hit\n10 · Instant Pin: overpower and pin them, then subdue them however you like",
+					"boost": "Counter",
+					"cooldown": "5 turns on a failure",
+					"cost": "",
+					"gauge": ""
+				}
+			]
+		},
+		{
+			"id": "shaolin-kung-fu",
+			"name": "Shaolin Kung Fu",
+			"class": "flow",
+			"weapon": "",
+			"fightWith": "Hands",
+			"requirements": "Shave your head, and keep it shaved.",
+			"summary": "An Old World style taught in dojos across the Mainland and Outworld. It balances defense and offense, and brings a crucial mechanic: Parrying.",
+			"ultimate": null,
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Way of the Monks",
+					"effect": "In battle, your Strength and Speed equalize (the higher drops to the lower), then both drop 3 Sub-Tiers. Once you attack, they return with +1 Sub-Tier for each hit you took while debuffed (max +5).",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Parrying",
+					"effect": "Instantly deflect a physical attack. Roll 1d30:\n1 – 10 · Failure: stunned 1 turn\n11 – 20 · Parry: deflect the attack\n21 – 29 · Critical Parry: deflect + 1 free Auto-Hit\n30 · Super Critical: deflect + Instant K.O.",
+					"boost": "Counter",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				}
+			],
+			"aliases": [
+				"Shaolin",
+				"Kung Fu"
+			]
+		},
+		{
+			"id": "capoeira",
+			"name": "Capoeira",
+			"class": "flow",
+			"weapon": "",
+			"fightWith": "Hands",
+			"requirements": "Fight barefoot. Your Speed must be at least equal to your Strength.",
+			"summary": "A Brazilian art disguised as a dance. The constant sway of the Ginga makes you hard to pin down and builds into devastating spinning kicks.",
+			"ultimate": null,
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Ginga",
+					"effect": "Every attack you dodge builds 1 Momentum (max 5). When you attack, spend Momentum: each point adds +2 Power to a kick. Getting hit resets your Momentum to 0.",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "Meia Lua de Compasso",
+					"effect": "At 5 Momentum, spend it all on a spinning heel kick instead. Roll 1d20:\n1 – 7 · Whiffed: Momentum is lost\n8 – 14 · Sweep: opponent is knocked down and can't move next turn\n15 – 19 · Clean Hit: opponent is stunned 1 turn + 1 free Auto-Hit\n20 · Lights Out: Instant K.O.",
+					"boost": "",
+					"cooldown": "Needs 5 Momentum",
+					"cost": "",
+					"gauge": ""
+				}
+			]
+		},
+		{
+			"id": "muay-thai",
+			"name": "Muay Thai",
+			"class": "flow",
+			"weapon": "",
+			"fightWith": "Hands",
+			"requirements": "Wrap your hands before every fight. Your Defense must be within 3 Sub-Tiers of your Strength.",
+			"summary": "The Art of Eight Limbs: fists, elbows, knees and shins. Muay Thai fighters condition their bodies to take punishment and are deadliest up close.",
+			"ultimate": null,
+			"moves": [
+				{
+					"kind": "passive",
+					"name": "Conditioning",
+					"effect": "Every 3 physical hits you take give +1 Sub-Tier of Defense for the rest of the fight (max +4).",
+					"boost": "",
+					"cooldown": "",
+					"cost": "",
+					"gauge": ""
+				},
+				{
+					"kind": "move",
+					"name": "The Clinch",
+					"effect": "Land 2 hits in a row to lock your opponent in the clinch. While clinched, they can't move away or use long-range attacks. Each turn in the clinch, roll 1d12:\n1 – 4 · Opponent breaks free (clinch ends)\n5 – 9 · Knee: +4 Power hit\n10 – 11 · Elbow Cut: hit + opponent loses 5 Stamina per turn for 3 turns\n12 · Knockout Knee: opponent is stunned 2 turns\nThe clinch lasts 3 turns at most.",
+					"boost": "",
+					"cooldown": "5 turns",
+					"cost": "",
+					"gauge": ""
+				}
+			]
+		}
+	],
+	"weapons": {
+		"blunt": {
+			"name": "Blunt",
+			"passive": "Blunt Weapon Passive",
+			"about": "Bats, hammers: anything without an edge.",
+			"effect": "After 10 regular attacks, roll 1d20 on your 11th:\n1 – 4 · Nothing\n5 – 10 · Minor TBI: opponent loses 5 Sub-Tiers of Speed for 3 turns\n11 – 15 · Moderate Cranial Trauma: opponent can't use abilities for 4 turns, and loses 5 Sub-Tiers of Speed for 4 turns\n16 – 19 · You Good?: opponent is stunned 1 turn, giving a free Auto-Hit\n20 · K.O.: if they can't dodge, your next hit is an Instant K.O."
+		},
+		"sharp": {
+			"name": "Sharp",
+			"passive": "Bleed",
+			"about": "Swords, knives: anything insanely sharp.",
+			"effect": "After 10 regular attacks, roll 1d20 on your 11th:\n1 – 4 · Nothing\n5 – 10 · Minor Bleed: opponent loses 6 Stamina per turn for 3 turns\n11 – 15 · Moderate Bleed: 12 Stamina per turn for 3 turns\n16 – 19 · Heavy Bleed: 18 Stamina per turn for 3 turns\n20 · Critical Bleed Strike: opponent has 3 turns before they're knocked out"
+		},
+		"ranged": {
+			"name": "Ranged",
+			"passive": "Ricochet",
+			"about": "Guns, bows and other projectile launchers.",
+			"effect": "After 10 regular attacks, roll 1d10 on your 11th to see how many projectiles bounce back and hit your opponent from behind:\n1 – 3 · No success\n4 – 6 · Minor: 1 projectile ricochets\n7 – 8 · Moderate: 2 projectiles ricochet\n9 · Major: 3 projectiles ricochet\n10 · Critical: all projectiles ricochet"
+		}
+	}
+}
