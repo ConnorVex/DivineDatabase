@@ -103,14 +103,18 @@ export function mastery(uses: number): { rank: MasteryRank; label: string } {
 	return { rank: 'Untrained', label: `Untrained (${n}/${PRACTICED})` };
 }
 
-/** Mastery Perks a move can take (the Skill System's, minus the ones about Stamina costs). */
-export const MOVE_PERKS: { id: string; effect: string; costOnly?: boolean; permission?: boolean }[] = [
+/** Mastery Perks a move can take: the Skill System's, with Swift and Efficient adapted to moves (no Stamina cost). */
+export const MOVE_PERKS: { id: string; effect: string; costOnly?: boolean; cooldownOnly?: boolean; permission?: boolean }[] = [
 	{ id: 'Honed', effect: '+2 Power for this move' },
+	{ id: 'Swift', effect: 'Its cooldown drops by 1 turn', cooldownOnly: true },
 	{ id: 'Reach', effect: 'One Range step further for this move' },
 	{ id: 'Efficient', effect: 'Its cost drops (e.g. fewer Hamon Points)', costOnly: true },
 	{ id: 'Signature', effect: 'Something unique to the move. Permission Based', permission: true },
 ];
-export const perksFor = (m: Pick<StyleMove, 'cost'>) => MOVE_PERKS.filter((p) => !p.costOnly || Boolean(m.cost?.trim()));
+/** Whether a move has a cooldown in turns that Swift can lower (not Single use). */
+export const hasTurnCooldown = (m: Pick<StyleMove, 'cooldown'>) => /\d+\s*turns?/i.test(m.cooldown ?? '');
+export const perksFor = (m: Pick<StyleMove, 'cost' | 'cooldown'>) =>
+	MOVE_PERKS.filter((p) => (!p.costOnly || Boolean(m.cost?.trim())) && (!p.cooldownOnly || hasTurnCooldown(m)));
 
 const str = (v: unknown) => (typeof v === 'string' ? v : v == null ? '' : String(v));
 const KINDS: MoveKind[] = ['passive', 'move', 'ultimate'];
@@ -290,6 +294,7 @@ export function checkStyle(style: FightingStyle, add: Add, opts: { before?: Figh
 			if (!perk) add('error', `${where}: ${name} has an unknown Mastery Perk “${m.perk}”.`);
 			else if (mastery(m.uses).rank !== 'Mastered') add('error', `${where}: ${name} needs ${MASTERED} uses (Mastered) before it takes a Mastery Perk.`);
 			else if (perk.costOnly && !m.cost.trim()) add('error', `${where}: ${name} has no cost for Efficient to lower.`);
+			else if (perk.cooldownOnly && !hasTurnCooldown(m)) add('error', `${where}: ${name} has no cooldown in turns for Swift to lower.`);
 			else if (perk.permission && m.perk !== prev?.perk) {
 				if (!m.perkNote.trim()) add('error', `${where}: say what ${name}’s Signature perk does.`);
 				else add('permission', `${where}: ${name} Signature perk: “${m.perkNote.trim()}”`);

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkStyle, emptyMove, mastery, newCustomStyle, newUltimate, normalizeStyle, STYLE_CATALOG, styleNamed, WEAPONS, type FightingStyle } from './fightingStyles.ts';
+import { checkStyle, emptyMove, mastery, newCustomStyle, newUltimate, normalizeStyle, perksFor, STYLE_CATALOG, styleNamed, WEAPONS, type FightingStyle } from './fightingStyles.ts';
 import { checkSheet } from './rules.ts';
 import { normalizeSheet } from './sheet.ts';
 import { sheetChanges } from './diff.ts';
@@ -108,6 +108,14 @@ test('uses are earned after approval and checked by staff; perks need Mastered',
 	assert.ok(levels(s, 'error', { isNew: false, before }).some((m) => m.includes('needs 15 uses')));
 	fury(s).uses = 15;
 	assert.deepEqual(levels(s, 'error', { isNew: false, before }), []);
+	fury(s).perk = 'Swift';
+	assert.deepEqual(levels(s, 'error', { isNew: false, before }), []);
+	const slam = s.moves.find((m) => m.name === 'Tank Slam')!;
+	assert.ok(!perksFor(slam).some((p) => p.id === 'Swift'));
+	slam.uses = 15;
+	slam.perk = 'Swift';
+	assert.ok(levels(s, 'error', { isNew: false, before }).some((m) => m.includes('Tank Slam has no cooldown in turns for Swift')));
+	slam.perk = '';
 	fury(s).perk = 'Efficient';
 	assert.ok(levels(s, 'error', { isNew: false, before }).some((m) => m.includes('no cost for Efficient')));
 	fury(s).perk = 'Signature';
