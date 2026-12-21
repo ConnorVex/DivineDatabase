@@ -12879,3 +12879,109 @@ details.pf-live .wk-infobox-img {
 	flex: 1 1 16rem;
 	margin: 0;
 }
+
+/* ── Trait rolls done by staff (TraitRolls.tsx) ── */
+.pf :is(.trait-rolls, .trait-roll-open, .trait-roll-ask, .trait-roll-result, .trait-roll-list, .trait-roll-list > li, .trait-queue, .trait-qrow, .trait-qhead, .trait-qrow .pw-actions) > * {
+	margin-top: 0;
+}
+.trait-roll-open,
+.trait-roll-ask {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 0.5rem;
+}
+.trait-roll-open p,
+.trait-roll-result p {
+	margin: 0;
+	font-size: var(--sl-text-sm);
+}
+.trait-roll-ask input {
+	width: 100%;
+	max-width: 32rem;
+	color: var(--pf-text);
+	background: var(--pf-panel);
+	border: 1px solid var(--pf-line);
+	border-radius: 0.55rem;
+	padding: 0.5rem 0.7rem;
+}
+.trait-roll-note {
+	color: var(--pf-muted);
+	font-style: italic;
+}
+.trait-roll-result {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	padding-top: 0.65rem;
+	border-top: 1px solid var(--pf-line);
+}
+.pf .trait-roll-when {
+	color: var(--pf-faint);
+	font-size: var(--sl-text-xs);
+}
+.trait-roll-result.declined .trait-roll-when {
+	color: var(--sl-color-red-high);
+}
+.trait-roll-list {
+	display: flex;
+	flex-direction: column;
+	gap: 0.4rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.trait-roll-list > li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem 0.8rem;
+	margin: 0;
+}
+.trait-roll-name {
+	font-family: var(--pf-mono);
+	font-weight: 700;
+	color: var(--pf-accent);
+}
+.pf .trait-roll-staff {
+	color: var(--pf-muted);
+}
+.trait-queue {
+	display: flex;
+	flex-direction: column;
+	gap: 0.7rem;
+}
+.trait-qrow {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	padding: 0.8rem 0.9rem;
+	border: 1px solid var(--pf-line);
+	border-left: 3px solid var(--pf-accent);
+	border-radius: 0.6rem;
+	background: var(--pf-panel);
+}
+.trait-qrow p {
+	margin: 0;
+}
+.trait-qhead {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.4rem 0.6rem;
+}
+.trait-qnote {
+	color: var(--pf-muted);
+	font-size: var(--sl-text-sm);
+	font-style: italic;
+}
+.trait-qrow .pw-actions input {
+	flex: 1 1 12rem;
+	min-width: 0;
+	padding: 0.45rem 0.6rem;
+	border: 1px solid var(--pf-line);
+	border-radius: 0.45rem;
+	background: var(--pf-field);
+	color: var(--pf-text);
+}

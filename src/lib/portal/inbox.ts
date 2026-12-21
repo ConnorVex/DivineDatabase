@@ -13,7 +13,7 @@ const fail = (error: { message: string } | null) => {
 export type InboxKind =
 	| 'character' | 'evolution' | 'equipment' | 'family' | 'perks' | 'join' | 'tryout' | 'inheritance'
 	| 'sealed_access' | 'mafo' | 'encryption' | 'override' | 'note' | 'removed' | 'roll_lock' | 'grant' | 'points'
-	| 'todo_join' | 'todo_tryout' | 'todo_pick';
+	| 'todo_join' | 'todo_tryout' | 'todo_pick' | 'trait_roll';
 export type InboxOutcome = 'approved' | 'needs_correction' | 'denied' | 'partial' | 'info' | 'todo';
 
 export interface InboxItem {
@@ -50,6 +50,7 @@ export const KIND_LABEL: Record<InboxKind, string> = {
 	todo_join: 'Join request',
 	todo_tryout: 'Tryout to review',
 	todo_pick: 'Character to review',
+	trait_roll: 'Trait roll',
 };
 
 const OUTCOME_LABEL: Record<InboxOutcome, string> = {
@@ -66,6 +67,7 @@ const KIND_OUTCOME: Partial<Record<InboxKind, Partial<Record<InboxOutcome, strin
 	inheritance: { approved: 'Won', denied: 'Lost' },
 	sealed_access: { approved: 'Let in', denied: 'Declined' },
 	encryption: { approved: 'Encrypted', denied: 'Declined' },
+	trait_roll: { approved: 'Rolled', denied: 'Declined' },
 };
 export const OUTCOME_TONE: Record<InboxOutcome, string> = {
 	approved: 'good',
@@ -85,6 +87,7 @@ export function outcomeLabel(item: Pick<InboxItem, 'kind' | 'outcome'>): string 
 export function actionLabel(item: Pick<InboxItem, 'kind' | 'outcome'>): string {
 	if (item.outcome === 'needs_correction') return 'Fix and resend';
 	if (item.kind === 'todo_pick') return 'Review it';
+	if (item.kind === 'trait_roll' && item.outcome === 'approved') return 'Add to your traits';
 	if (item.kind === 'todo_join' || item.kind === 'todo_tryout') return 'Open the family';
 	return 'Open';
 }

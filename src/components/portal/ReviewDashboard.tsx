@@ -50,6 +50,8 @@ import { applyApproved, approvedText, checkSheet, issueKey, denyStatOverride, EN
 import { AdminRail } from './AdminRail.tsx';
 import { PowersPanel } from './PowersPanel.tsx';
 import { MafoQueue } from './MafoSheet.tsx';
+import { TraitRollQueue } from './TraitRolls.tsx';
+import { loadTraitRollQueue, type TraitRollQueueItem } from '../../lib/portal/traitRolls.ts';
 import { loadMafoQueue, type MafoQueueItem } from '../../lib/portal/mafo.ts';
 import { grantsWithPowers, type MyPowerGrant } from '../../lib/portal/powers.ts';
 import { MaintenancePanel } from './MaintenancePanel.tsx';
@@ -85,6 +87,7 @@ const KINDS = [
 	{ id: 'perks', label: 'Family perks', icon: '✨' },
 	{ id: 'equipment', label: 'Equipment', icon: '⚔️' },
 	{ id: 'mafo', label: 'All For One', icon: '🌀' },
+	{ id: 'traitrolls', label: 'Trait rolls', icon: '🎲' },
 ] as const;
 type Kind = (typeof KINDS)[number]['id'] | 'players' | 'claims' | 'powers' | 'canon' | 'site' | 'denials';
 const kindFromUrl = (): Kind => {
@@ -753,6 +756,7 @@ export default function ReviewDashboard() {
 	const [equipment, setEquipment] = useState<EquipmentQueueItem[]>([]);
 	const [craftItems, setCraftItems] = useState<CraftingItem[]>([]);
 	const [mafo, setMafo] = useState<MafoQueueItem[]>([]);
+	const [traitRolls, setTraitRolls] = useState<TraitRollQueueItem[]>([]);
 	const [kind, setKindState] = useState<Kind>(kindFromUrl);
 	// The player open in the Players view (?player=…).
 	const [focus, setFocusState] = useState<string | null>(() => new URLSearchParams(location.search).get('player'));
@@ -789,7 +793,7 @@ export default function ReviewDashboard() {
 
 	async function load() {
 		try {
-			const [chars, ps, b, u, f, pr, eq, ci, mq] = await Promise.all([
+			const [chars, ps, b, u, f, pr, eq, ci, mq, tr] = await Promise.all([
 				loadAllCharacters(),
 				listPlayers(),
 				loadClaimBoard(),
@@ -799,6 +803,7 @@ export default function ReviewDashboard() {
 				admin ? loadEquipmentQueue().catch(() => [] as EquipmentQueueItem[]) : Promise.resolve([] as EquipmentQueueItem[]),
 				admin ? loadCraftingItems().catch(() => [] as CraftingItem[]) : Promise.resolve([] as CraftingItem[]),
 				admin ? loadMafoQueue().catch(() => [] as MafoQueueItem[]) : Promise.resolve([] as MafoQueueItem[]),
+				admin ? loadTraitRollQueue().catch(() => [] as TraitRollQueueItem[]) : Promise.resolve([] as TraitRollQueueItem[]),
 			]);
 			// Row-level security also returns the reviewer's own characters; those aren't theirs to review.
 			const queue = admin ? chars : chars.filter((c) => c.owner_id !== me?.id);
@@ -811,6 +816,7 @@ export default function ReviewDashboard() {
 			setEquipment(eq);
 			setCraftItems(ci);
 			setMafo(mq);
+			setTraitRolls(tr);
 			return queue;
 		} catch (e) {
 			setError(messageOf(e));
@@ -848,6 +854,7 @@ export default function ReviewDashboard() {
 		perks: perks.reduce((n, r) => n + r.perks.length, 0),
 		equipment: equipment.filter((r) => r.status === 'pending').length,
 		mafo: mafo.length,
+		traitrolls: traitRolls.filter((r) => r.status === 'pending').length,
 	};
 	const shownKind: Kind = !admin || (kind === 'denials' && !reverser) ? 'characters' : kind;
 
@@ -873,6 +880,7 @@ export default function ReviewDashboard() {
 			)}
 			{shownKind === 'equipment' && <EquipmentReview requests={equipment} items={craftItems} players={players} onDone={load} />}
 			{shownKind === 'mafo' && <MafoQueue items={mafo} onDone={load} />}
+			{shownKind === 'traitrolls' && <TraitRollQueue items={traitRolls} onDone={load} />}
 			{shownKind === 'claims' && <ClaimsPanel universes={universes} onChanged={load} />}
 			{shownKind === 'powers' && <PowersPanel players={[...players.values()]} characters={all} onChanged={load} />}
 			{shownKind === 'canon' && <CanonBuildsPanel universes={universes} />}

@@ -7,9 +7,12 @@ import { rules, traits, traitSlots } from '../../lib/portal/rules.ts';
 import { PROOF_LABEL, type PickedTrait, type Sheet } from '../../lib/portal/sheet.ts';
 import { Section } from './fields.tsx';
 import { RollPanel, type Roller } from './RollPanel.tsx';
+import { TraitRollPanel } from './TraitRolls.tsx';
 
 const traitByName = new Map(traits.map((t) => [t.name, t]));
 const rarityLabel = new Map(rules.traitSlots.rarities.map((r) => [r.id, r]));
+/** Every listed trait and the slots it takes, for matching trait rolls from staff. */
+const knownSlots = new Map(traits.map((t) => [t.name, rarityLabel.get(t.rarity)?.slots ?? 1]));
 
 /** Escapes text, then allows the **bold** / _italic_ used on the trait boards. */
 export function richText(text: string) {
@@ -223,6 +226,18 @@ export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits,
 				const p = rules.potentials.find((x) => x.id === sheet.potential.grade);
 				return p ? <p class="pf-help pf-wide">{`${p.label} Potential reaches up to Phase ${p.maxPhase} (Tier ${p.maxTier}).`}</p> : null;
 			})()}
+
+			{!noLimits && (
+				<TraitRollPanel
+					characterId={roller.characterId}
+					ensureSaved={roller.ensureSaved}
+					readOnly={readOnly}
+					picked={picked}
+					known={knownSlots}
+					slotsLeft={left}
+					onAdd={(name) => update((s) => void (s.traits.some((t) => t.name === name) || s.traits.push({ name })))}
+				/>
+			)}
 
 			<div class="pf-wide">
 				<h3 class="pf-subhead">Your traits</h3>
