@@ -39,7 +39,7 @@ import { applyTheme, defaultTheme, startPortalTheme, themeForRole } from '../../
 import { logIn, watchPlayer, type Player } from '../../lib/supabase.ts';
 import { InheritanceBanner } from './InheritanceBanner.tsx';
 import { loadCharacterInheritanceRolls, loadInheritanceFamily, type InheritanceFamily } from '../../lib/families/inheritanceApi.ts';
-import { applyInheritance, inheritanceEffects, inheritedPerks, type InheritanceRoll } from '../../lib/portal/inheritance.ts';
+import { applyInheritance, inheritanceEffects, inheritedPerks, potentialState, type InheritanceRoll } from '../../lib/portal/inheritance.ts';
 import { Section, SelectField, TextArea, TextField } from './fields.tsx';
 import { StatsSection } from './StatsSection.tsx';
 import { StylesSection } from './StylesSection.tsx';
@@ -514,6 +514,8 @@ export default function SubmitForm() {
 		);
 
 	const s = draft.sheet;
+	// The family's Potential question for this character (nothing to choose outside an Inheritance).
+	const potential = potentialState(s, inheritedGot);
 	const errors = issues.filter((i) => i.level === 'error');
 	const warnings = issues.filter((i) => i.level === 'warning');
 	const permissions = issues.filter((i) => i.level === 'permission');
@@ -859,6 +861,7 @@ export default function SubmitForm() {
 								{stepPins('traits')}
 								<TraitsSection
 									sheet={s}
+										potential={potential}
 									update={updateSheet}
 									combos={combos}
 									extraSlots={draft.extraTraitSlots + inherit.extraTraitSlots}

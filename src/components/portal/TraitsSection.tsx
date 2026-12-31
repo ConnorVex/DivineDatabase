@@ -4,6 +4,7 @@ import { PERK_ACCESS, trainingText } from '../../lib/families/api.ts';
 import type { Combo } from '../../lib/portal/api.ts';
 import type { LinkablePerk } from '../../lib/portal/families.ts';
 import { rules, traits, traitSlots } from '../../lib/portal/rules.ts';
+import { type PotentialState } from '../../lib/portal/inheritance.ts';
 import { PROOF_LABEL, type PickedTrait, type Sheet } from '../../lib/portal/sheet.ts';
 import { Section } from './fields.tsx';
 import { RollPanel, type Roller } from './RollPanel.tsx';
@@ -117,6 +118,8 @@ function ComboDetails({ combo, picked, onClose }: { combo: Combo; picked: string
 interface Props {
 	sheet: Sheet;
 	update: (fn: (s: Sheet) => void) => void;
+	/** The family's Potential question for this character (what to show in the Potential area). */
+	potential: PotentialState;
 	combos: Combo[];
 	extraSlots: number;
 	/** Sticky traits from the approved version can't be removed by the player. */
@@ -130,6 +133,108 @@ interface Props {
 	familyName: (id: string) => string;
 	/** An admin character: no slot limit, and its Potential is set in Stats instead of rolled. */
 	noLimits?: boolean;
+}
+
+/**
+ * The choice a family's Inheritance leaves its members: take the family's Potential, or roll.
+ * Either way it's permanent: once a member has taken one, the other side is gone.
+ */
+function PotentialChoice(props: {
+	state: PotentialState;
+	rolled: { grade: string; roll?: number | null } | null;
+	familyName: string;
+	roller: Roller;
+	readOnly: boolean;
+	onInherit: (id: string) => void;
+	onRolled: (r: { grade?: string; roll?: number | null }) => void;
+}) {
+	const { state, rolled, readOnly } = props;
+	const [confirm, setConfirm] = useState<string | null>(null);
+	const locked = state.locked;
+	const choices = state.available;
+	const name = (id: string) => rules.potentials.find((p) => p.id === id)?.label ?? id;
+
+	if (locked === 'inherited') {
+		return (
+			<div class="roll-panel pf-wide">
+				<div class="roll-head">
+					<span class="pf-label">Potential</span>
+					<span class="roll-die">🧬 {props.familyName}</span>
+				</div>
+				<div class="roll-value">
+					<strong>{name(state.family)}</strong>
+					<span>Inherited from {props.familyName} · locked in</span>
+				</div>
+			</div>
+		);
+	}
+
+	if (locked === 'rolled') {
+		return (
+			<div class="roll-panel pf-wide">
+				<div class="roll-head">
+					<span class="pf-label">Potential</span>
+					<span class="roll-die">🎲 Rolled</span>
+				</div>
+				<div class="roll-value">
+					<strong>{name(rolled?.grade)}</strong>
+					<span>{rolled?.roll ? `Rolled ${rolled.roll} on 1d500 · locked in` : 'Locked in'}</span>
+					<span>Already rolled: the {props.familyName} Potential is closed to this character.</span>
+				</div>
+			</div>
+		);
+	}
+
+	const choose = (id: string) => {
+		if (!confirm) return setConfirm(id);
+		if (confirm !== id) return setConfirm(id);
+		setConfirm(null);
+		props.onInherit(id);
+	};
+
+	return (
+		<div class="roll-panel pf-wide">
+			<div class="roll-head">
+				<span class="pf-label">
+					Potential <span class="pf-required">*</span>
+				</span>
+				<span class="roll-die">🧬 {props.familyName}</span>
+			</div>
+			<p class="pf-help">
+				{state.mode === 'mandatory'
+					? `Your family gives you this Potential: there’s no roll to make. Whichever you take is locked in.`
+					: `Your family’s Inheritance lets you take one of its Potentials, or roll for one. Whichever you pick is locked in.`}
+			</p>
+			<ul class="trait-results">
+				{choices.map((id) => (
+					<li key={id}>
+						<button type="button" class={confirm === id ? 'primary' : ''} disabled={readOnly} onClick={() => choose(id)}>
+							<span class="trait-chip">{name(id)}</span>
+							<span class="trait-meta">From {props.familyName}</span>
+							<span class="trait-need">{confirm === id ? `Take ${name(id)} — click again to lock in` : 'Take it'}</span>
+						</button>
+					</li>
+				))}
+			</ul>
+			{state.mode === 'optional' && (
+				<div class="roll-actions">
+					<RollPanel
+						kind="potential"
+						record={props.roller.characterRolls.potential}
+						current={rolled}
+						characterId={props.roller.characterId}
+						myRolls={props.roller.myRolls}
+						ensureSaved={props.roller.ensureSaved}
+						refresh={props.roller.refresh}
+						readOnly={readOnly || Boolean(confirm)}
+						onRolled={(r) => props.onRolled(r)}
+						onCleared={() => undefined}
+					/>
+					<p class="pf-help">🐟 Roll instead, but you can’t come back to the family’s Potential afterwards.</p>
+				</div>
+			)}
+		</div>
+	);
 }
 
 /** The traits the character's families offer. One can be taken as the Family trait, in a single slot. */
@@ -165,7 +270,7 @@ function FamilyTraits(props: { perks: LinkablePerk[]; sheet: Sheet; left: number
 	);
 }
 
-export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits, readOnly, roller, familyTraits, inheritedIds = new Set(), familyName, noLimits = false }: Props) {
+export function TraitsSection({ sheet, update, potential, combos, extraSlots, lockedTraits, readOnly, roller, familyTraits, inheritedIds = new Set(), familyName, noLimits = false }: Props) {
 	const [query, setQuery] = useState('');
 	const [open, setOpen] = useState<Combo | null>(null);
 	const picked = sheet.traits.map((t) => t.name);
@@ -202,7 +307,7 @@ export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits,
 		>
 			{noLimits ? (
 				<p class="pf-help pf-wide">Admin character: set its Potential in Stats. Add any traits you like, with no slot limit.</p>
-			) : (
+			) : potential.mode === 'normal' ? (
 				<RollPanel
 					kind="potential"
 					record={roller.characterRolls.potential}
@@ -222,6 +327,26 @@ export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits,
 						update((s) => {
 							s.potential.grade = '';
 							s.potential.roll = null;
+						})
+					}
+				/>
+			) : (
+				<PotentialChoice
+					state={potential}
+					rolled={sheet.potential.grade ? { grade: sheet.potential.grade, roll: sheet.potential.roll } : null}
+					familyName={familyName(sheet.inheritance?.familyId ?? '')}
+					roller={roller}
+					readOnly={readOnly}
+					onInherit={(id) =>
+						update((s) => {
+							if (s.inheritance) s.inheritance.potential = id;
+							s.potential = { ...s.potential, grade: id, roll: null };
+						})
+					}
+					onRolled={(r) =>
+						update((s) => {
+							s.potential.grade = r.grade ?? '';
+							s.potential.roll = r.roll ?? null;
 						})
 					}
 				/>

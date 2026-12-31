@@ -155,6 +155,9 @@ export interface PerkDetails {
 	items?: { name: string; note: string }[];
 }
 
+/** How a family's Potential works: left alone, picked instead of a roll, or the only way in. */
+export type PotentialMode = 'normal' | 'optional' | 'mandatory';
+
 export interface TraitRules {
 	/** Extra trait slots every member gets. */
 	extraSlots: number;
@@ -164,6 +167,8 @@ export interface TraitRules {
 	anyTrait: boolean;
 	/** Family traits count toward combinations. */
 	countsForCombos: boolean;
+	/** How members get their Potential: rolls as usual, pick or roll (optional), or inherit (mandatory). */
+	potentialMode?: PotentialMode;
 	/** Potentials members may pick instead of rolling (ids from the rules); empty = roll as usual. */
 	potentials: string[];
 }

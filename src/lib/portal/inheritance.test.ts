@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { BoardPerk } from '../families/api.ts';
-import { applyInheritance, inheritanceEffects, inheritanceIssues, inheritedOptions, inheritedPerks, type InheritanceRoll } from './inheritance.ts';
+import { applyInheritance, inheritanceEffects, inheritanceIssues, inheritedOptions, inheritedPerks, potentialLock, potentialOffer, potentialState, type InheritanceRoll } from './inheritance.ts';
 import { emptySheet, optionKey, type Sheet } from './sheet.ts';
 
 let n = 0;
@@ -164,4 +164,83 @@ test('System rules: required cards, fixed values, banned and rolled options', ()
 	const after = inheritanceIssues(s, got, options, 'Clan').filter((i) => i.level === 'error').map((i) => i.message);
 	assert.equal(after.length, 1);
 	assert.ok(after[0].includes('Special Grade'));
+});
+
+// ── The family's Potential: optional, mandatory, and the permanent lock ──
+
+const traitRulePerk = (mode: 'normal' | 'optional' | 'mandatory') =>
+	perk({
+		kind: 'trait_slots',
+		details: { traitRules: { extraSlots: 0, regularSlots: true, anyTrait: false, countsForCombos: false, potentialMode: mode, potentials: ['high', 'great'] } },
+	});
+
+test('the family’s Potential mode, and what it makes available, come from inherited Trait rules', () => {
+	for (const mode of ['normal', 'optional', 'mandatory'] as const) {
+		const p = traitRulePerk(mode);
+		const offer = potentialOffer(inheritedPerks([p], inh(), []));
+		assert.deepEqual(offer, mode === 'normal' ? { mode: 'normal', available: ['high', 'great'] } : { mode, available: ['high', 'great'] });
+	}
+	// A rule from before potentialMode existed offers its list as optional.
+	const old = perk({ kind: 'trait_slots', details: { traitRules: { extraSlots: 0, regularSlots: true, anyTrait: false, countsForCombos: false, potentials: ['high'] } } });
+	assert.deepEqual(potentialOffer(inheritedPerks([old], inh(), [])), { mode: 'optional', available: ['high'] });
+});
+
+test('taking the family’s Potential locks it in; rolling locks the roll in', () => {
+	const slotsPerk = traitRulePerk('optional');
+	const offer = inheritedPerks([slotsPerk], inh(), []);
+	// Nothing chosen yet: open.
+	const open = sheetWith();
+	assert.equal(potentialLock(open, ['high', 'great']), null);
+	assert.equal(potentialState(open, offer).locked, null);
+
+	// The family's side: what TraitsSection writes when the member takes it.
+	const taken = sheetWith(inh({ potential: 'high' }));
+	taken.potential.grade = 'high';
+	assert.equal(potentialLock(taken, ['high', 'great']), 'inherited');
+	assert.deepEqual(potentialState(taken, offer), { mode: 'optional', available: ['high', 'great'], locked: 'inherited', family: 'high' });
+
+	// The roll side: a rolled Potential on the sheet (and no family pick) is locked to the roll.
+	const rolled = sheetWith();
+	rolled.potential = { grade: 'great', rollProof: '', roll: 232 };
+	assert.equal(potentialLock(rolled, ['high', 'great']), 'rolled');
+	assert.equal(potentialState(rolled, offer).locked, 'rolled');
+	// A pick the family no longer offers doesn't count; that's the other side's lock.
+	assert.equal(potentialLock(sheetWith(inh({ potential: 'bad' })), ['high', 'great']), null);
+});
+
+test('the sheet checks ask for the choice and confirm it for the reviewer', () => {
+	const optional = traitRulePerk('optional');
+	const mandatory = traitRulePerk('mandatory');
+	const messageOf = (s: Sheet, got: BoardPerk[]) => inheritanceIssues(s, inheritedPerks(got, s.inheritance!, []), [], 'Clan');
+
+	// Optional: still open until the member picks or rolls.
+	const open = sheetWith();
+	assert.ok(messageOf(open, [optional]).some((i) => i.level === 'error' && i.message.includes('Choose Clan')));
+	// Taken: what the sheet holds once the member took the family's Potential (both are written).
+	const taken = sheetWith(inh({ potential: 'high' }));
+	taken.potential.grade = 'high';
+	assert.ok(messageOf(taken, [optional]).some((i) => i.level === 'permission' && i.message.includes('Clan Potential: high')));
+	// Rolled: no choice left to make.
+	const rolled = sheetWith();
+	rolled.potential = { grade: 'great', rollProof: '', roll: 99 };
+	assert.ok(!messageOf(rolled, [optional]).some((i) => i.level === 'error'));
+
+	// Mandatory: the family's Potential is the only way, and the sheet says so until it's taken.
+	assert.ok(messageOf(sheetWith(), [mandatory]).some((i) => i.level === 'error' && i.message.includes('members inherit their Potential')));
+	assert.ok(!messageOf(taken, [mandatory]).some((i) => i.level === 'error'));
+});
+
+test('the Inheritance writes a family Potential onto the sheet, and only its own side', () => {
+	const slotsPerk = traitRulePerk('optional');
+	const s = sheetWith(inh({ potential: 'high' }));
+	const got = inheritedPerks([slotsPerk], s.inheritance!, []);
+	assert.equal(applyInheritance(s, [slotsPerk], got, [], key, () => ({})), true);
+	assert.equal(s.potential.grade, 'high');
+
+	// A rolled Potential on the sheet is the other side: the database writes the roll and clears the
+	// family's pick, and the Inheritance never writes a family Potential over a roll.
+	s.potential = { grade: 'great', rollProof: '', roll: 232 };
+	s.inheritance!.potential = '';
+	applyInheritance(s, [slotsPerk], inheritedPerks([slotsPerk], s.inheritance!, []), [], key, () => ({}));
+	assert.equal(s.potential.grade, 'great', 'a rolled Potential is not replaced by a family pick');
 });

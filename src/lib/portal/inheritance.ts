@@ -4,7 +4,7 @@
 // A perk is inherited when it's Guaranteed, when the player took it ("Members can pick it"), or
 // when the owner rolled it and the roll won. Earned and Taught perks come later in RP.
 // System rules options work the same way: "start" options the player took, "rolled" ones won.
-import type { BoardPerk, PerkDetails, SystemOption, SystemRules, TraitRules } from '../families/api.ts';
+import type { BoardPerk, PerkDetails, PotentialMode, SystemOption, SystemRules, TraitRules } from '../families/api.ts';
 import { optionKey, type Inheritance, type Sheet, type SystemEntry } from './sheet.ts';
 import { abilitySystem, familyScope, memberKeys, systemById, type Fields } from './systems.ts';
 import { styleFromFamily } from './fightingStyles.ts';
@@ -82,6 +82,11 @@ export function inheritanceEffects(got: ReadablePerk[]) {
 			for (const k of STATS) if (d.stats[k]?.trim()) stats[k] = d.stats[k].trim();
 		}
 	}
+	const potentials = [...new Set(traitRules.flatMap((r) => r.potentials))];
+	// A rule that lists Potentials offers them: "optional" (pick or roll) unless it says otherwise.
+	// Rules from before the setting existed offer them as optional.
+	const modes = traitRules.map((r) => r.potentialMode ?? (r.potentials.length > 0 ? 'optional' : 'normal'));
+	const potentialMode: PotentialMode = modes.includes('mandatory') ? 'mandatory' : modes.includes('optional') ? 'optional' : 'normal';
 	return {
 		extraTraitSlots,
 		bonusPtp,
@@ -89,10 +94,62 @@ export function inheritanceEffects(got: ReadablePerk[]) {
 		stats,
 		/** Regular trait slots are off when any inherited Trait rules say so. */
 		regularSlots: traitRules.every((r) => r.regularSlots),
-		/** Potentials the player may pick instead of rolling. */
-		potentials: [...new Set(traitRules.flatMap((r) => r.potentials))],
+		/** Potentials the family puts within reach. */
+		potentials,
+		/** How the members get their Potential: roll as usual, pick or roll, or inherit it. */
+		potentialMode,
 		/** Paths the rule checks treat like staff-set values. */
 		overrides: Object.fromEntries(Object.keys(stats).map((k) => [`stats.${k}`, { by: 'family' }])) as Record<string, { by: string }>,
+	};
+}
+
+/** What a member's family offers for Potential: the mode and the Potential ids it can pick. */
+export interface PotentialOffer {
+	mode: PotentialMode;
+	available: string[];
+}
+
+/** The Potential the family's Inheritance offers this member, from the trait rules it inherits. */
+export function potentialOffer(got: ReadablePerk[]): PotentialOffer {
+	const effects = inheritanceEffects(got);
+	return { mode: effects.potentialMode, available: effects.potentials };
+}
+
+/** The two things a locked Potential can come from. */
+export type PotentialLock = 'inherited' | 'rolled';
+
+/** Where the family's Potential stands for this character: its mode, what it offers, and the lock. */
+export interface PotentialState {
+	mode: PotentialMode;
+	available: string[];
+	locked: PotentialLock | null;
+	/** The family Potential the member holds (only when locked to 'inherited'). */
+	family: string;
+}
+
+/**
+ * Where the character's Potential stands. Choosing is one-way: taking the family's Potential or
+ * rolling writes the Potential onto the sheet, and from then on the choice is closed.
+ *
+ * `sheet.potential.grade` is the authoritative record of what the character has. The family's
+ * side (`inheritance.potential`) only counts while nothing else has been written — the database
+ * won't roll once a family Potential is taken, and won't write a family Potential over a roll.
+ */
+export function potentialLock(sheet: Sheet, available: string[]): PotentialLock | null {
+	const grade = sheet.potential.grade;
+	if (!grade) return null;
+	return available.includes(grade) && grade === sheet.inheritance?.potential ? 'inherited' : 'rolled';
+}
+
+/** The family Potential question for this character, ready for the sheet's Potential area. */
+export function potentialState(sheet: Sheet, got: ReadablePerk[]): PotentialState {
+	const effects = inheritanceEffects(got);
+	const locked = potentialLock(sheet, effects.potentials);
+	return {
+		mode: effects.potentialMode,
+		available: effects.potentials,
+		locked,
+		family: locked === 'inherited' ? sheet.inheritance?.potential ?? '' : '',
 	};
 }
 
@@ -192,8 +249,10 @@ export function applyInheritance(
 		}
 	}
 
-	// A picked Potential (the database keeps it only when the family allows it).
-	if (inh.potential && effects.potentials.includes(inh.potential) && sheet.potential.grade !== inh.potential) {
+	// A picked Potential (the database keeps it only when the family allows it and the member hasn't
+	// chosen to roll instead: see potentialLock).
+	const lock = potentialLock(sheet, effects.potentials);
+	if (lock !== 'rolled' && inh.potential && effects.potentials.includes(inh.potential) && sheet.potential.grade !== inh.potential) {
 		sheet.potential = { ...sheet.potential, grade: inh.potential, rollProof: '' };
 	}
 
@@ -217,6 +276,29 @@ export function inheritanceIssues(sheet: Sheet, got: ReadablePerk[], options: Re
 	if (!effects.regularSlots) {
 		const regular = sheet.traits.filter((t) => !t.family);
 		if (regular.length) out.push({ level: 'error', section: 'Traits', message: `${familyName} members only use the family’s trait slots: remove ${regular.map((t) => t.name).join(', ')}.` });
+	}
+
+	// The family's Potential question: mandatory members must take theirs; optional ones who
+	// haven't taken it need to choose (or roll). Rolled means they already did, the other way.
+	const lock = potentialLock(sheet, effects.potentials);
+	if (effects.potentialMode === 'mandatory' && lock !== 'inherited') {
+		out.push({
+			level: 'error',
+			section: 'Traits',
+			message: `${familyName} members inherit their Potential: pick one of ${effects.potentials.join(', ')}.`,
+		});
+	} else if (effects.potentialMode === 'optional' && lock === null) {
+		out.push({
+			level: 'error',
+			section: 'Traits',
+			message: `Choose ${familyName}’s Potential or roll for one on the Traits step.`,
+		});
+	} else if (lock === 'inherited') {
+		out.push({
+			level: 'permission',
+			section: 'Traits',
+			message: `${familyName} Potential: ${sheet.inheritance?.potential}.`,
+		});
 	}
 
 	for (const p of got) {

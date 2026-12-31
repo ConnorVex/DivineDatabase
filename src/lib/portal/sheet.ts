@@ -254,3 +254,6 @@ function normalizeInheritance(raw: unknown): Inheritance | null {
 	if (typeof i.familyId !== 'string' || !i.familyId) return null;
 	return { familyId: i.familyId, picks: strings(i.picks), options: strings(i.options), potential: typeof i.potential === 'string' ? i.potential : '' };
 }
+
+/** The two things a locked Potential can come from. */
+export type PotentialChoice = 'inherited' | 'rolled';

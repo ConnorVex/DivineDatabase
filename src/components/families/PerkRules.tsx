@@ -13,7 +13,7 @@ import { rules } from '../../lib/portal/rules.ts';
 import { systemById, systems, type Field } from '../../lib/portal/systems.ts';
 import { NumberField, SelectField, TextArea, TextField } from '../portal/fields.tsx';
 
-export const blankTraitRules = (): TraitRules => ({ extraSlots: 0, regularSlots: true, anyTrait: false, countsForCombos: false, potentials: [] });
+export const blankTraitRules = (): TraitRules => ({ extraSlots: 0, regularSlots: true, anyTrait: false, countsForCombos: false, potentialMode: 'normal', potentials: [] });
 export const blankSystemRules = (system = 'abilities'): SystemRules => ({
 	system,
 	required: 'no',
@@ -88,6 +88,17 @@ export function TraitRulesBuilder({ value, onChange }: { value: TraitRules; onCh
 				</Check>
 				<fieldset class="pf-field pf-checks pf-wide">
 					<legend class="pf-label">Potentials members can pick instead of rolling</legend>
+					<SelectField
+						label="Potential"
+						value={value.potentialMode ?? (value.potentials.length > 0 ? 'optional' : 'normal')}
+						onChange={(v) => set({ potentialMode: v as TraitRules['potentialMode'] })}
+						options={[
+							{ value: 'normal', label: 'Normal — members roll Potential as usual' },
+							{ value: 'optional', label: 'Optional — members choose a listed Potential or roll' },
+							{ value: 'mandatory', label: 'Mandatory — members inherit a listed Potential' },
+						]}
+						help="How members get their Potential."
+					/>
 					<div class="pr-chips">
 						{rules.potentials.filter((p) => !('familyOnly' in p)).map((p) => {
 							const on = value.potentials.includes(p.id);
@@ -422,6 +433,12 @@ export function ruleProblems(details: PerkDetails, name: string): string[] {
 		if (Object.entries(sr.fixed).some(([k, v]) => !k || !String(v).trim())) out.push(`${name}: every fixed value needs a field and a value.`);
 		if (sr.extraPoints > 0 && !sr.pointsLabel.trim() && !systemById.get(sr.system)?.budget) out.push(`${name}: say what the extra points are called.`);
 	}
+	const tr = details.traitRules;
+	if (tr) {
+		const mode = tr.potentialMode ?? (tr.potentials.length > 0 ? 'optional' : 'normal');
+		if (mode !== 'normal' && tr.potentials.length === 0) out.push(`${name}: pick the Potential members can use, or set it back to Normal.`);
+		if (mode === 'normal' && tr.potentials.length > 0) out.push(`${name}: pick Optional or Mandatory, or clear the listed Potentials.`);
+	}
 	if (details.tracker) {
 		if (details.tracker.levels.some((l) => !l.name.trim())) out.push(`${name}: every level needs a name.`);
 		if (details.tracker.holders.some((h) => !h.name.trim())) out.push(`${name}: every member in the tracker needs a name.`);
@@ -454,7 +471,8 @@ export function PerkRulesView({ details, title = '' }: { details: PerkDetails | 
 					<li>{tr.countsForCombos ? 'Family traits count toward combinations' : 'Family traits don’t count toward combinations'}</li>
 					{tr.potentials.length > 0 && (
 						<li>
-							Pick a Potential: {tr.potentials.length === rules.potentials.length ? 'any' : tr.potentials.map(potentialLabel).join(', ')}
+							{(tr.potentialMode ?? 'optional') === 'mandatory' ? 'Inherit a Potential: ' : 'Pick a Potential or roll: '}
+							{tr.potentials.length === rules.potentials.length ? 'any' : tr.potentials.map(potentialLabel).join(', ')}
 						</li>
 					)}
 				</ul>
