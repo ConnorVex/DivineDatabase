@@ -71,7 +71,7 @@ test('the effects add trait slots and PTP and fix stats', () => {
 test('applying writes traits, styles and stats, and takes off what is no longer inherited', () => {
 	const s = sheetWith(inh({ picks: [pickTrait.id], potential: 'high' }));
 	const rolls = [roll(rolledStyle.id, 'won')];
-	assert.equal(applyInheritance(s, all, inheritedPerks(all, s.inheritance!, rolls), key, () => ({})), true);
+	assert.equal(applyInheritance(s, all, inheritedPerks(all, s.inheritance!, rolls), rolls, key, () => ({})), true);
 	assert.deepEqual(s.traits.map((t) => [t.name, t.perkId]), [
 		['Iron Lungs', guaranteedTrait.id],
 		['Second Heart', pickTrait.id],
@@ -82,13 +82,27 @@ test('applying writes traits, styles and stats, and takes off what is no longer 
 	assert.equal(s.potential.grade, 'high');
 	assert.deepEqual(s.families, ['fam']);
 	// Applying again changes nothing.
-	assert.equal(applyInheritance(s, all, inheritedPerks(all, s.inheritance!, rolls), key, () => ({})), false);
+	assert.equal(applyInheritance(s, all, inheritedPerks(all, s.inheritance!, rolls), rolls, key, () => ({})), false);
 
 	// Dropping the pick and losing the roll take them off.
 	s.inheritance!.picks = [];
-	applyInheritance(s, all, inheritedPerks(all, s.inheritance!, [roll(rolledStyle.id, 'lost')]), key, () => ({}));
+	applyInheritance(s, all, inheritedPerks(all, s.inheritance!, [roll(rolledStyle.id, 'lost')]), [roll(rolledStyle.id, 'lost')], key, () => ({}));
 	assert.deepEqual(s.traits.map((t) => t.name), ['Iron Lungs']);
 	assert.deepEqual(s.combat.styles, []);
+});
+
+test('a Family trait the player picked stays through the Inheritance applying', () => {
+	const s = sheetWith();
+	// What TraitsSection writes when the player makes a family's trait their Family trait.
+	s.traits.push({ name: 'Second Heart', family: true, perkId: pickTrait.id, familyId: 'fam', chosen: true });
+	assert.equal(applyInheritance(s, all, inheritedPerks(all, s.inheritance!, []), [], key, () => ({})), true);
+	assert.deepEqual(s.traits.map((t) => [t.name, t.chosen ?? false]), [
+		['Second Heart', true],
+		['Iron Lungs', false],
+	]);
+	// And it's still there the next time the sheet is kept in sync.
+	applyInheritance(s, all, inheritedPerks(all, s.inheritance!, []), [], key, () => ({}));
+	assert.ok(s.traits.some((t) => t.name === 'Second Heart' && t.chosen));
 });
 
 test('a family that turns off regular slots flags regular traits', () => {
@@ -123,9 +137,11 @@ test('System rules: required cards, fixed values, banned and rolled options', ()
 	const got = inheritedPerks([jjk], s.inheritance!, []);
 	assert.ok(inheritanceIssues(s, got, [], 'Clan').some((i) => i.message.includes('add a')));
 
-	applyInheritance(s, [jjk], got, key, () => ({}));
+	applyInheritance(s, [jjk], got, [], key, () => ({}));
 	const card = s.systems.find((e) => e.system === 'jujutsu-kaisen')!;
 	assert.equal(card.fields.ctPower, 'Below Grade 4');
+	// The picked "Start with it" option is written onto the card too, so the sheet passes the checks.
+	assert.equal(card.fields.ceClass, 'Steady');
 	assert.deepEqual(inheritanceIssues(s, got, [], 'Clan').filter((i) => i.level === 'error'), []);
 
 	card.fields.ctGrade = 'Special Grade';
@@ -140,4 +156,12 @@ test('System rules: required cards, fixed values, banned and rolled options', ()
 	const issues = inheritanceIssues(s, got, options, 'Clan');
 	assert.equal(issues.filter((i) => i.level === 'error').length, 1);
 	assert.ok(issues.some((i) => i.level === 'permission' && i.message.includes('roll won') && i.message.includes('Vast')));
+
+	// The won option is what the member starts with: it lands on the card too, over the picked one.
+	applyInheritance(s, [jjk], got, rolls, key, () => ({}));
+	assert.equal(card.fields.ceClass, 'Vast');
+	// Only the banned ctGrade the player set by hand is left; the rolled option is no longer an error.
+	const after = inheritanceIssues(s, got, options, 'Clan').filter((i) => i.level === 'error').map((i) => i.message);
+	assert.equal(after.length, 1);
+	assert.ok(after[0].includes('Special Grade'));
 });

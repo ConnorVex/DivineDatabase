@@ -101,6 +101,8 @@ export interface PickedTrait {
 	familyId?: string;
 	/** For a family trait, the proof its perk asks for (if any). Older sheets may hold a roll link. */
 	rollProof?: string;
+	/** The player made this their one Family trait themself, so a family's Inheritance leaves it alone. */
+	chosen?: boolean;
 }
 
 /** A character made through a family's Inheritance builder (on the family's page). Only new

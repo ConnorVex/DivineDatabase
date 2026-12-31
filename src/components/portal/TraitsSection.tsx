@@ -125,18 +125,22 @@ interface Props {
 	roller: Roller;
 	/** Trait perks of the character's families (null while loading). */
 	familyTraits: LinkablePerk[] | null;
+	/** Perk ids the family's Inheritance gives the character: they don't use up the one Family trait. */
+	inheritedIds: Set<string>;
 	familyName: (id: string) => string;
 	/** An admin character: no slot limit, and its Potential is set in Stats instead of rolled. */
 	noLimits?: boolean;
 }
 
 /** The traits the character's families offer. One can be taken as the Family trait, in a single slot. */
-function FamilyTraits(props: { perks: LinkablePerk[]; sheet: Sheet; left: number; familyName: (id: string) => string; onTake: (perk: LinkablePerk) => void }) {
-	const current = props.sheet.traits.find((t) => t.family);
+function FamilyTraits(props: { perks: LinkablePerk[]; sheet: Sheet; left: number; inheritedIds: Set<string>; familyName: (id: string) => string; onTake: (perk: LinkablePerk) => void }) {
+	// Traits the Inheritance already wrote on the sheet are inherited, not picked: they don't use up
+	// the character's one Family trait (see the check in rules.ts).
+	const current = props.sheet.traits.find((t) => t.family && !(t.perkId && props.inheritedIds.has(t.perkId)));
 	return (
 		<div class="pf-wide fam-traits">
 			<h3 class="pf-subhead">Your families’ traits</h3>
-			<p class="pf-help">A Family trait fits in a single slot whatever its rarity. A character can have one.</p>
+			<p class="pf-help">A Family trait fits in a single slot whatever its rarity. A character can have one. The traits a family's Inheritance gives don't use it up.</p>
 			<ul class="trait-results">
 				{props.perks.map((p) => {
 					const name = p.details.trait!;
@@ -151,7 +155,7 @@ function FamilyTraits(props: { perks: LinkablePerk[]; sheet: Sheet; left: number
 									{props.familyName(p.family_id)} · {p.details.customTrait ? 'Custom · ' : ''}{PERK_ACCESS.find((a) => a.id === p.access)?.label}
 									{p.title !== name && ` · ${p.title}`}
 								</span>
-								<span class="trait-need">{linked ? 'Your Family trait' : blocked || (regular ? 'Make it your Family trait' : 'Add as Family trait')}</span>
+								<span class="trait-need">{linked ? (props.inheritedIds.has(p.id) ? 'Inherited' : 'Your Family trait') : blocked || (regular ? 'Make it your Family trait' : 'Add as Family trait')}</span>
 							</button>
 						</li>
 					);
@@ -161,7 +165,7 @@ function FamilyTraits(props: { perks: LinkablePerk[]; sheet: Sheet; left: number
 	);
 }
 
-export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits, readOnly, roller, familyTraits, familyName, noLimits = false }: Props) {
+export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits, readOnly, roller, familyTraits, inheritedIds = new Set(), familyName, noLimits = false }: Props) {
 	const [query, setQuery] = useState('');
 	const [open, setOpen] = useState<Combo | null>(null);
 	const picked = sheet.traits.map((t) => t.name);
@@ -280,7 +284,7 @@ export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits,
 											class="pf-button subtle"
 											disabled={readOnly || slotsOf(t.name) - 1 > left}
 											title={slotsOf(t.name) - 1 > left ? 'Not enough free slots to make this a regular trait.' : undefined}
-											onClick={() => setTrait(i, { family: false, perkId: undefined, familyId: undefined })}
+											onClick={() => setTrait(i, { family: false, perkId: undefined, familyId: undefined, chosen: undefined })}
 										>
 											Make regular
 										</button>
@@ -306,13 +310,16 @@ export function TraitsSection({ sheet, update, combos, extraSlots, lockedTraits,
 					perks={familyTraits}
 					sheet={sheet}
 					left={left}
+					inheritedIds={inheritedIds}
 					familyName={familyName}
 					onTake={(p) =>
 						update((s) => {
 							const link = { family: true, perkId: p.id, familyId: p.family_id };
 							const existing = s.traits.find((t) => t.name === p.details.trait);
-							if (existing) Object.assign(existing, link);
-							else s.traits.push({ name: p.details.trait!, ...link });
+							// `chosen` marks the player's own Family trait, so a family's Inheritance
+							// (applyInheritance) doesn't take it off the sheet again.
+							if (existing) Object.assign(existing, link, { chosen: true });
+							else s.traits.push({ name: p.details.trait!, ...link, chosen: true });
 						})
 					}
 				/>

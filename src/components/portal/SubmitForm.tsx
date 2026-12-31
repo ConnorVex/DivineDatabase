@@ -303,8 +303,8 @@ export default function SubmitForm() {
 		if (!inheritance || !draft?.sheet.inheritance || draft.approvedAt || readOnly) return;
 		const jjk = (id: string) => defaults(systemById.get(id)!.fields) as Record<string, string | number | string[]>;
 		const newKey = () => Math.random().toString(36).slice(2, 10);
-		if (applyInheritance(structuredClone(draft.sheet), inheritance.family.perks, inheritedGot, newKey, jjk))
-			updateSheet((x) => void applyInheritance(x, inheritance.family.perks, inheritedGot, newKey, jjk));
+		if (applyInheritance(structuredClone(draft.sheet), inheritance.family.perks, inheritedGot, inheritance.rolls, newKey, jjk))
+			updateSheet((x) => void applyInheritance(x, inheritance.family.perks, inheritedGot, inheritance.rolls, newKey, jjk));
 	}, [inheritance, inheritedGot, draft?.sheet]);
 
 	// Keep a granted Heavenly Restriction's card fields and stats on the sheet.
@@ -866,6 +866,7 @@ export default function SubmitForm() {
 									readOnly={readOnly}
 									roller={roller}
 									familyTraits={familyPerks && familyPerks.filter((p) => p.kind === 'trait')}
+									inheritedIds={new Set(inheritedGot.map((p) => p.id))}
 									familyName={(id) => familyChoices?.families.find((f) => f.id === id)?.name ?? 'A family'}
 									noLimits={adminChar}
 								/>

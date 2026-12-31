@@ -109,6 +109,7 @@ export function applyInheritance(
 	sheet: Sheet,
 	perks: BoardPerk[],
 	got: ReadablePerk[],
+	rolls: InheritanceRoll[],
 	newKey: () => string,
 	defaultsFor: (systemId: string) => Fields,
 ): boolean {
@@ -118,8 +119,9 @@ export function applyInheritance(
 	const ours = new Set(perks.filter((p) => p.family_id === inh.familyId).map((p) => p.id));
 	const has = new Set(got.map((p) => p.id));
 
-	// Family traits.
-	sheet.traits = sheet.traits.filter((t) => !t.perkId || !ours.has(t.perkId) || has.has(t.perkId));
+	// Family traits. A Family trait the player made their own (chosen) is theirs to keep; the
+	// Inheritance only takes back the ones it wrote itself and no longer gives.
+	sheet.traits = sheet.traits.filter((t) => t.chosen || !t.perkId || !ours.has(t.perkId) || has.has(t.perkId));
 	for (const p of got) {
 		const name = p.kind === 'trait' ? p.details?.trait?.trim() : '';
 		if (!name) continue;
@@ -169,6 +171,7 @@ export function applyInheritance(
 	}
 
 	// Systems the family requires, with the values every member starts with.
+	const starts = inheritedOptions(got, inh, rolls);
 	for (const p of got) {
 		const rules = p.kind === 'system_start' ? p.details?.systemRules : undefined;
 		const def = rules && systemById.get(rules.system);
@@ -179,7 +182,14 @@ export function applyInheritance(
 			sheet.systems.push(card);
 			if (!sheet.prioritySystem) sheet.prioritySystem = card.key;
 		}
-		if (card) for (const [k, v] of Object.entries(rules.fixed ?? {})) if (v !== '' && card.fields[k] !== v) card.fields[k] = v;
+		if (card) {
+			for (const [k, v] of Object.entries(rules.fixed ?? {})) if (v !== '' && card.fields[k] !== v) card.fields[k] = v;
+			// The values this member starts with: the options it picked ("Start with it") and the ones the
+			// owner rolled for it. A won roll wins, and either one replaces the family's fixed value.
+			const mine = starts.filter((o) => o.perk.id === p.id);
+			for (const { option } of [...mine].sort((a, b) => Number(a.option.access === 'rolled') - Number(b.option.access === 'rolled')))
+				if (card.fields[option.field] !== option.value) card.fields[option.field] = option.value;
+		}
 	}
 
 	// A picked Potential (the database keeps it only when the family allows it).
